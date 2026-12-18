@@ -1,11 +1,12 @@
 import {spawn, execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createInterface} from 'node:readline';
-import {join, resolve} from 'node:path';
+import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
+import {receiptName, reviewCard, queries} from '../review.mjs';
 import cases from '../cases.json' with {type: 'json'};
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -23,7 +24,7 @@ const cli = (...args) => run(bin('cli'),...args);
 const box = (...args) => run(bin('box','knolo-box'),...args);
 const config = home('reader.json');
 const image = home('race.v5');
-const proof = home('race.receipt.json');
+
 
 function build() {
   mkdirSync(home('managed'));
@@ -78,7 +79,7 @@ async function search(pin) {
     const call = (name,args={})=>request('tools/call',{name,arguments:args});
     const status = await call('knolo_status');
     assert.deepEqual(status.mounts.map(m=>[m.imageId,m.status,m.stateRoot]),[['race','ready',pin.stateRoot]]);
-    let selected;
+    const selected = new Map();
     for (const {id,query} of cases) {
       const found = await call('knolo_search',{imageIds:['race'],query,limit:3});
       const first = found.hits[0];
@@ -87,7 +88,7 @@ async function search(pin) {
       assert.equal(first.stateRoot,pin.stateRoot);
       assert.equal(first.receiptId,found.receipts[0].receiptId);
       console.log('Matched',query,'->',id);
-      if (id === 'neutral') selected = first.receiptId;
+      selected.set(id, first.receiptId);
     }
     const absent = await call('knolo_search',{query:'snowshoe'});
     assert.equal(absent.hits.length,0);
@@ -99,9 +100,9 @@ async function search(pin) {
   }
 }
 
-function replay(bundle, path, pin) {
+function replay(bundle, path, pin, query) {
   const record = read(bundle).receipt;
-  assert.equal(record.query,'overlapping stoppages');
+  assert.equal(record.query,query);
   assert.equal(record.hitCount,1);
   assert.equal(record.match,'all');
   const verify = JSON.parse(cli('receipt','verify',bundle,'--pack',path));
@@ -118,31 +119,43 @@ function replay(bundle, path, pin) {
 
 try {
   const pin = build();
-  const receiptId = await search(pin);
-  assert.ok(receiptId);
-  cli('receipt','export',receiptId,'--config',config,'--out',proof);
-  const outputs = replay(proof,image,pin);
-  if (process.argv.includes('--record')) {
-    // Used once when preparing a release. Never replace an existing fixture.
+  const ids = await search(pin);
+  const recording = process.argv.includes('--record');
+  assert.deepEqual(Object.fromEntries(cases.map(c=>[c.id,c.query])),queries);
+  if (recording) {
     mkdirSync(pack(''),{recursive:true});
-    for (const [src,name] of [[proof,'race.receipt.json'],[image,'race.v5'],
-                              [home('.knolo/box/policy.json'),'policy.json']]) {
-      writeFileSync(pack(name),readFileSync(src),{flag:'wx'});
-    }
-    for (const [name,value] of Object.entries({pin,...outputs})) {
-      writeFileSync(pack(name+'.json'),JSON.stringify(value,null,2)+'\n',{flag:'wx'});
-    }
+    writeFileSync(pack('pin.json'), JSON.stringify(pin,null,2)+'\n',{flag:'wx'});
+    writeFileSync(pack('race.v5'),readFileSync(image),{flag:'wx'});
+    writeFileSync(pack('policy.json'),readFileSync(home('.knolo/box/policy.json')),{flag:'wx'});
   }
-
-  // Verify the shipped pair independently of the new, time-stamped receipt.
   assert.deepEqual(pin,read(pack('pin.json')));
   assert.equal(digest(pack('race.v5')),pin.sha256);
-  assert.deepEqual(read(pack('policy.json')),read(proof).policy);
-  const stored = replay(pack('race.receipt.json'),pack('race.v5'),pin);
-  assert.deepEqual(stored.verify,read(pack('verify.json')));
-  assert.deepEqual(stored.cite,read(pack('cite.json')));
-  console.log('Rebuilt image, fresh receipt and shipped receipt agree on the pin.');
-
+  for (const {id,query} of cases) {
+    const file = receiptName(id);
+    const fresh = home(file);
+    cli('receipt','export',ids.get(id),'--config',config,'--out',fresh,'--redact');
+    const current = replay(fresh,image,pin,query);
+    assert.equal(current.verify.redactedCaller,true);
+    if (recording) {
+      writeFileSync(pack(file),readFileSync(fresh),{flag:'wx'});
+      if (id === 'neutral') {
+        for (const [name,value] of Object.entries(current)) {
+          writeFileSync(pack(name+'.json'),JSON.stringify(value,null,2)+'\n',{flag:'wx'});
+        }
+      }
+    }
+    assert.deepEqual(read(pack('policy.json')),read(pack(file)).policy);
+    const stored = replay(pack(file),pack('race.v5'),pin,query);
+    const originalCard = reviewCard(id,read(pack(file)),readFileSync(pack('race.v5')),pin);
+    const freshCard = reviewCard(id,read(fresh),readFileSync(image),pin);
+    assert.deepEqual(originalCard.rows, freshCard.rows);
+    if (id === 'neutral') {
+      assert.deepEqual(stored.verify,read(pack('verify.json')));
+      assert.deepEqual(stored.cite,read(pack('cite.json')));
+    }
+  }
+  console.log('Rebuilt image, fresh receipts and shipped receipts agree on the pin.');
+  const proof = home(receiptName('neutral'));
   const changed = read(proof);
   changed.receipt.query = 'conflicting evidence';
   write(home('wrong.json'),changed);

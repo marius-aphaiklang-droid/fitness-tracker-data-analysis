@@ -1,53 +1,54 @@
 # Split Decision
 
-Two stoppages last 40 seconds each but overlap by 10. Which time should a results desk post for a 300-second finish with a 15-second penalty? The race clock loses 70 seconds, so the answer is **245 seconds**. The portable receipt lets another reviewer check which version of that rule the search actually returned.
+**The receipt verifies. Is 235 seconds the right finish time?** Two 40-second stoppages overlap from 140 to 150. The timing desk must deduct 70 seconds from 300 and add a 15-second penalty. The proposed time is 10 seconds too fast. The correct result is **245 seconds (04:05)**.
 
-This is a fictional three-leg race for testing timing software and retrieval agents. It uses two intermediate crossings. All data is synthetic. No athlete files, model, service account or race federation rules are involved.
+This offline example lets an agent or a second reviewer challenge a proposed answer against the exact bytes a Knolo search returned. Six rule cards cover 18 fictional race records. All data is synthetic.
 
-## Run from this folder
+![The viewer explains why 235 seconds is 10 seconds too fast](viewer/preview.png)
 
-Use Node.js 24 and npm. The first command installs the locked packages. The rest run offline.
+## Try it
+
+Run from this folder on Node.js 24. Only the first command needs a network connection.
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
-npm test
-npm run verify
+node scripts/review.mjs --claim neutral 1 235
+node scripts/review.mjs --claim recovery 2 320
+npm run viewer
 ```
 
-The verifier builds six rule cards from [cases.json](cases.json) using knolo-box, exports only the skills image, checks the pin, and mounts it in a fresh temporary directory. It starts @knolo/mcp over stdio, tests six top hits and a no-hit query, exports the overlap receipt, and independently verifies and cites both the new and shipped receipts. It checks that changing the query or flipping one byte in the image fails verification and produces no citation. Temporary files are removed on exit. A fresh receipt has its own timestamp and ID.
+The first comparison returns `{"verdict":"correct","net":245,"delta":10}` (add 10 seconds). The second returns `{"verdict":"hold","code":"missing_backup"}` and withholds a time. Open **Split-Decision.html** locally to try all 18 records, inspect overlaps and flip one byte in a temporary copy. The single file runs the verifier and scorer in the browser with no remote requests.
 
-## Check just the shipped proof
+For agent use, run `node scripts/review.mjs --json` or `--claim CARD EXAMPLE SECONDS`. Each card has examples 1–3. Times are whole seconds. The output includes the receipt ID, object ID, source path and exact half-open input byte range within the returned chunk. A proof error stops the reader before it emits decisions. A valid record can still require human review.
+
+| Card | Search phrase | What can go wrong |
+| --- | --- | --- |
+| neutral | overlapping stoppages | Two clocks deduct the same second twice |
+| recovery | missing crossing marshal | An estimated split replaces missing evidence |
+| minimum | minimum leg boundary | A penalty masks a 59-second leg |
+| echo | echo anchor | A discarded echo starts a new suppression window |
+| conflict | conflicting evidence | A spare marshal reading is silently discarded |
+| clock | clock rollover | Backward time is treated as a new day |
+
+## What the reader checks
+
+1. [Review code](review.mjs) replays authorization against the pinned image, requires the intended query and one full returned card, then extracts the JSON inputs from the authorized chunk. It runs without the editable [source cases](cases.json).
+2. [Scoring](judge.mjs) calculates the result before looking at the example answer. An independent [endpoint sweep](intervals.mjs) counts coverage and checks the deduction. Tests compare that sweep with a second-by-second reference over 3,375 combinations.
+3. A receipt checks retrieval integrity. A trusted pin, scoring code and reliable observations are separate assumptions. The viewer cannot authenticate a marshal, a physical sensor or the file's publisher.
+
+## Reproduce the proof
 
 ```sh
+npm test
+npm run verify
 npx --no-install knolo receipt verify pack/race.receipt.json --pack pack/race.v5
 npx --no-install knolo receipt cite pack/race.receipt.json --pack pack/race.v5
 ```
 
+The verifier rebuilds the skills image with knolo-box, mounts it via @knolo/mcp over stdio, checks six queries and a miss, and exports six fresh caller-redacted receipts. It verifies and cites both the fresh and shipped sets and compares their decisions. It also rejects an altered query and image. The original overlap receipt retains its synthetic caller so its published citation stays stable.
+
 - SHA-256 `75151fe3ce93432eac1bc1f25983bd22dddb278c072b59105e46f369a15ba373`
 - stateRoot `sha256-1173d65bb22621606ca6776da659a1b820ccc18bcd6e8c7b313d23b503df6a76`
-- [Query receipt](pack/race.receipt.json) · [Verification output](pack/verify.json) · [Citation output](pack/cite.json) · [Reader policy](pack/policy.json)
+- [Image and receipts](pack/) · [Verify](pack/verify.json) · [Cite](pack/cite.json) · [Reader policy](pack/policy.json)
 
-The receipt checks integrity, query replay and authorization. It cannot establish that a sensor was accurate, that a marshal signed a log or that a particular result is correct. The arithmetic is tested separately.
-
-## Use in a timing review
-
-| Search phrase | Decision to check |
-| --- | --- |
-| echo anchor | Whether a repeated read should be suppressed |
-| missing crossing marshal | When a single independent backup can fill a gap |
-| minimum leg boundary | Why 59 seconds triggers review and 60 passes |
-| overlapping stoppages | How to deduct the union of intervals |
-| conflicting evidence | When to withhold a time for human review |
-| clock rollover | What to reject before any arithmetic |
-
-```js
-import { judge } from './judge.mjs';
-
-const race = {start:0, turns:[100,200], finish:300, neutral:[[110,150],[140,180]], penalty:15};
-console.log(judge(race).net); // 245
-console.log(judge({...race, turns:[100]})); // {status:'hold', code:'missing_backup'}
-```
-
-Inputs are whole seconds on one race clock (0 through 86400). Send raw ordered reads as `turns`. Optional `backups` are independent observations, `neutral` holds approved half-open intervals, and `penalty` is a single 0–3600 second addition. A hold omits the net time. Keep the original evidence for review. To adapt this to a different event, edit the cards and scoring logic together, run the unit tests, then run `node scripts/verify.mjs --record` in a separate copy with an empty pack directory and update the published pin.
-
-Based on the upstream [sharing guide](https://github.com/HiveForensics-AI/knolo-core/blob/main/docs/guides/pack-share-mount.md) and [portable receipts](https://github.com/HiveForensics-AI/knolo-core/blob/main/docs/guides/receipt-bundle.md). Prepared and locally tested with OpenAI Codex for [Knolo challenge #294, lane 3](https://github.com/HiveForensics-AI/knolo-core/issues/294). The original code, cases, documentation and image in this folder are licensed under [Apache-2.0](LICENSE).
+[Apache-2.0](LICENSE) covers the contribution in this folder. The offline viewer includes [Knolo Core](viewer/NOTICE). Prepared and tested with OpenAI Codex for [Knolo #294, lane 3](https://github.com/HiveForensics-AI/knolo-core/issues/294) using the upstream [sharing](https://github.com/HiveForensics-AI/knolo-core/blob/main/docs/guides/pack-share-mount.md) and [receipt](https://github.com/HiveForensics-AI/knolo-core/blob/main/docs/guides/receipt-bundle.md) guides.

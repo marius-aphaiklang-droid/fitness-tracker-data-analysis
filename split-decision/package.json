@@ -2,15 +2,19 @@
   "name": "split-decision-pack",
   "private": true,
   "type": "module",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "Apache-2.0",
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "review": "node scripts/review.mjs",
+    "viewer": "node scripts/viewer.mjs"
   },
   "devDependencies": {
     "@knolo/box": "0.1.2",
     "@knolo/cli": "6.2.11",
-    "@knolo/mcp": "0.2.4"
+    "@knolo/core": "6.2.6",
+    "@knolo/mcp": "0.2.4",
+    "esbuild": "0.25.12"
   }
 }
