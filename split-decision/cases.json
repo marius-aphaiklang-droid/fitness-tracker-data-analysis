@@ -1,0 +1,62 @@
+[
+  {
+    "id": "echo",
+    "query": "echo anchor",
+    "rule": "A reader can fire more than once. Require strictly increasing raw timestamps. Collapse hits up to and including three seconds after the last kept read. Never move the anchor to a discarded echo. At 100, 103 and 106 keep 100 and 106. A short leg must then be held. Sorting a corrupt log or chaining echoes can hide an extra crossing.",
+    "checks": [
+      [{"start":0,"turns":[100,103,200],"finish":300},{"status":"ok","code":"chip","net":300}],
+      [{"start":0,"turns":[100,103,106,200],"finish":300},{"status":"hold","code":"turn_count"}],
+      [{"start":0,"turns":[100,100,200],"finish":300},{"status":"hold","code":"turn_order"}]
+    ]
+  },
+  {
+    "id": "recovery",
+    "query": "missing crossing marshal",
+    "rule": "A missing crossing is recoverable only with exactly one retained chip read and exactly one independent marshal timestamp. Insert that backup chronologically. Both internal crossings must lie strictly inside the race and every leg must last at least 60 seconds. Request the original signed log before calling a backup independent. The calculator cannot authenticate it. Never interpolate from pace.",
+    "checks": [
+      [{"start":10,"turns":[220],"backups":[110],"finish":330},{"status":"ok","code":"marshal","net":320}],
+      [{"start":10,"turns":[220],"finish":330},{"status":"hold","code":"missing_backup"}],
+      [{"start":10,"turns":[220],"backups":[110,112],"finish":330},{"status":"hold","code":"extra_backup"}]
+    ]
+  },
+  {
+    "id": "minimum",
+    "query": "minimum leg boundary",
+    "rule": "Test the minimum leg boundary on each elapsed interval before deductions. Exactly 60 seconds is valid. Even one second below that limit puts the timing record on hold. Start to first turn and last turn to finish both count. A time penalty cannot repair a physically short segment. Flag the interval for review without inferring misconduct.",
+    "checks": [
+      [{"start":5,"turns":[65,125],"finish":185},{"status":"ok","code":"chip","net":180}],
+      [{"start":5,"turns":[64,125],"finish":185,"penalty":30},{"status":"hold","code":"short_leg"}],
+      [{"start":5,"turns":[65],"backups":[124],"finish":185},{"status":"hold","code":"short_leg"}]
+    ]
+  },
+  {
+    "id": "neutral",
+    "query": "overlapping stoppages",
+    "rule": "Deduct overlapping stoppages once. Treat each approved interval as half open, including the left endpoint and excluding the right. Use the length of the union. For [110,150) and [140,180) the deduction is 70 seconds, never 80. On 300 elapsed seconds plus a 15 second penalty the result is 245 seconds. Reject windows outside the race instead of clipping them.",
+    "checks": [
+      [{"start":0,"turns":[100,200],"finish":300,"neutral":[[110,150],[140,180]],"penalty":15},{"status":"ok","code":"chip","neutralized":70,"net":245}],
+      [{"start":0,"turns":[100,200],"finish":300,"neutral":[[140,180],[110,150],[110,150]]},{"status":"ok","code":"chip","net":230}],
+      [{"start":0,"turns":[100,200],"finish":300,"neutral":[[220,301]]},{"status":"hold","code":"invalid_neutral"}]
+    ]
+  },
+  {
+    "id": "conflict",
+    "query": "conflicting evidence",
+    "rule": "Hold conflicting evidence. Two retained chip reads plus even one backup require human reconciliation, even when values agree. Zero or more than two retained reads cannot be repaired automatically. Preserve the raw log, record the device clock and ask which checkpoint each record came from. Do not discard a crossing to improve a result.",
+    "checks": [
+      [{"start":0,"turns":[100,200],"backups":[100],"finish":300},{"status":"hold","code":"extra_backup"}],
+      [{"start":0,"turns":[],"backups":[100],"finish":300},{"status":"hold","code":"turn_count"}],
+      [{"start":0,"turns":[100,200,300],"finish":400},{"status":"hold","code":"turn_count"}]
+    ]
+  },
+  {
+    "id": "clock",
+    "query": "clock rollover",
+    "rule": "Use whole seconds on one monotonic event clock from zero to 86400 inclusive. Start precedes finish. No rollover or timezone inference. Hold a backwards clock for review. Use two internal turn timestamps and three elapsed legs. The optional penalty ranges from 0 through 3600 whole seconds and is added just once after deducting approved pauses. No negative credits.",
+    "checks": [
+      [{"start":86300,"turns":[86380,80],"finish":180},{"status":"hold","code":"invalid_clock"}],
+      [{"start":86100,"turns":[86200,86300],"finish":86400,"penalty":10},{"status":"ok","code":"chip","net":310}],
+      [{"start":0,"turns":[100,200],"finish":300,"penalty":-1},{"status":"hold","code":"invalid_penalty"}]
+    ]
+  }
+]
