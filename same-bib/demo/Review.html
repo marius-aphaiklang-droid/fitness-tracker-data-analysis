@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>Same Bib · Offline batch review</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#14213e;--muted:#526176;--line:#d6dce4;--acid:#d6fa69;--green:#065f4c;--rust:#98340c;--paper:#f4f6f9}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+main,header div{width:min(956px,92%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+header div,.row,.bar,.tag,.item{display:flex;align-items:center;gap:16px}
+header div{height:61px;justify-content:space-between}
+header b{font-size:21px;letter-spacing:-1px;font-style:italic}
+header b:before{display:inline-block;content:"";width:29px;height:17px;transform:skew(-22deg);background:repeating-linear-gradient(90deg,#5143cf 0 6px,transparent 6px 10px);vertical-align:-1px;margin:0 10px 0 3px}
+small,dt,.stamp,.item b,.ticket strong{font:700 12px/1.4 ui-monospace,monospace;letter-spacing:.07em;text-transform:uppercase}
+small,dt{color:var(--muted)}
+main{padding:32px 0}
+h1,h2,p,blockquote,dl,dd{margin:0}
+h1{font-size:clamp(33px,5.1vw,49px);line-height:1.05;letter-spacing:-.055em}
+h2{font-size:21px;letter-spacing:-.035em;line-height:1.15}
+.lede{max-width:700px;color:var(--muted);margin:12px 0 21px}
+.bar{padding:20px 23px;border-radius:14px;background:var(--ink);color:white;justify-content:space-between}
+.bar strong{font-size:23px;letter-spacing:-.035em;line-height:1.2}
+.bar p{font-size:14px;color:#d8e0ee;margin-top:5px}
+#verified{color:var(--acid);display:block;margin-bottom:6px}
+button{display:flex;gap:10px;align-items:center;justify-content:center;background:var(--acid);color:var(--ink);font:700 15px system-ui,sans-serif;padding:14px 17px;border:none;border-radius:9px;cursor:pointer;white-space:nowrap}
+button:before{content:'⇄';font:700 22px/1 system-ui,sans-serif}
+button:hover{background:#efffb6}
+button:focus-visible,summary:focus-visible{outline:3px solid #eb851c;outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+#tickets{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0 20px}
+.ticket,.list,details{border:1px solid var(--line);border-radius:14px;background:white;min-width:0}
+.ticket{position:relative;overflow:hidden}
+.tag{padding:14px 20px;border-bottom:2px dashed var(--line);background:linear-gradient(120deg,#eeedff,#fdfdff);color:#3d3197}
+.ticket:nth-child(2) .tag{background:linear-gradient(120deg,#dfefef,#fbfefe);color:#125a5f}
+.number{font:850 italic 51px/1 ui-monospace,monospace;letter-spacing:-.09em;padding-right:10px}
+.ticket strong{display:block;margin-bottom:3px}
+.body{padding:17px 20px}
+.stamp{display:inline-block;font-size:11px;letter-spacing:.04em;padding:4px 8px;border-radius:5px;color:var(--green);background:#e1f5ed}
+blockquote,.failure{font-size:15px;line-height:1.48;margin-top:9px}
+.bad .stamp{background:#ffeadf;color:var(--rust)}
+.bad #verdict,.bad #verified.error{color:#ffb592}
+.failure{color:var(--rust)}
+.list{padding:0 19px;margin-top:11px}
+.item{padding:12px 0;font-size:14px;gap:13px}
+.item+.item{border-top:1px solid var(--line)}
+.item b{color:var(--muted)}
+.item .stamp{margin-left:auto;background:#eef1f6;color:#45556d}
+details{padding:15px 19px;margin:16px 0;font-size:14px}
+summary{cursor:pointer;font-weight:680}
+dt{margin-top:14px}
+dd,pre{font:13px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+footer,footer summary{color:var(--muted);font-size:13px}
+footer details{background:none;border:none;padding:0;margin:9px 0}
+@media(max-width:690px){
+ main{padding:22px 0}header div{height:52px}header b{font-size:18px}
+ header small{font-size:10px;letter-spacing:.02em}
+ .bar{align-items:stretch;flex-direction:column;padding:17px;gap:13px}
+ .bar strong{font-size:21px}button{width:100%;padding:12px}
+ .lede{font-size:15px;margin:10px 0 16px}
+ #tickets{grid-template-columns:1fr;gap:12px;margin-top:12px}
+ .tag{padding:12px 15px;gap:12px}.number{font-size:44px}.body{padding:13px 15px}
+ .list,details{padding-left:13px;padding-right:13px}.item{gap:8px;flex-wrap:wrap}
+ h2{font-size:19px}
+}
+</style>
+<header><div><b>Same Bib</b><small>Offline batch review</small></div></header>
+<main>
+<h1>One bib, two pickup desks.</h1>
+<p class="lede">Two events issued bib 041. Five replies arrive in reverse order. Swap the two 041 assignments to see what a receipt check alone can miss.</p>
+<section class="bar" aria-label="Verification">
+  <div role="status" aria-atomic="true">
+    <small id="verified">Checking receipts locally…</small>
+    <strong id="verdict"></strong><p id="reason"></p>
+  </div>
+  <button id="swap" type="button" disabled>Swap assignments</button>
+</section>
+<noscript>Enable JavaScript to replay the bundled receipts.</noscript>
+<section id="tickets" aria-label="Requests for bib 041"></section>
+<section aria-label="Other requests"><small>Other requests</small><div class="list" id="other"></div></section>
+<details>
+  <summary>Inspect the five receipts and the image pin</summary>
+  <p>Incoming replies appear in reverse order. Positions start at zero.</p>
+  <dl id="evidence"></dl>
+</details>
+<footer>
+  <p>Fictional race notices. Knolo checks retrieval and access locally. The reader checks which request each receipt answers. Neither check confirms a runner’s identity.</p>
+  <details><summary>Credits and Apache 2.0 license</summary><pre>Same Bib includes a bundled, minified copy of @knolo/core.
+
+KnoLo Core
+Copyright (c) 2025 Sam Paniagua
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+</pre></details>
+</footer>
+</main>
+<script>(()=>{var te=(e,t)=>()=>(e&&(t=e(e=0)),t);var I,b=te(()=>{I={image:"S05MT1Y1AAAFAAAAgAAAAEtOTE9TQjEAAQAAAAAAAABTCAAAAAAAAG8DAAAAAAAAflEmocIB5GV4lNd9gDHqm9BLqebH4NILh6tTi1u3lrqoCE/p8EXR+gC6tO8oLHmOMDktqryQV5Vg50K91Foxt/Lg4/oQc1+WPJrJusGL9YkljVs+Ip0kk6pIQMPIEC41AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABLU0VHAQEAAM8CAAAAAAAAu14iPb2ji0D+FmlpG3C4qiL2EzGG1BzTzTmR4kJnPduCpGVieXRlc1i+c291cmNlOiBza2lsbHMvbWFyYXRob24vU0tJTEwubWQKbG9jYXRvcjogbGluZXMgMS00CgojIENpdHkgbWFyYXRob24KCkJpYiBwaWNrdXAgZm9yIHRoZSBjaXR5IG1hcmF0aG9uIGlzIGF0IHRoZSBlYXN0IGhhbGwgb24gU3VuZGF5LCAwNjozMOKAkzA3OjE1LiBFYWNoIHJ1bm5lciBjb2xsZWN0cyBhIHNlcGFyYXRlIGVudmVsb3BlLmJpZHhHc2hhMjU2LTJjNjFjYjIxNDM1NTlkMjgxMDIwYTNhY2RjZTE0NjJjOGFiYTFhZWMyNWJhZGI0YzRhMDk4ZTQxOGMxYjlhMGNka2luZGVjaHVua2RtZXRho2dsb2NhdG9yaWxpbmVzIDEtNGRwYXRoeBhza2lsbHMvbWFyYXRob24vU0tJTEwubWRlc2NvcGVmc2tpbGxzpGVieXRlc1jMc291cmNlOiBza2lsbHMvcmVsYXkvU0tJTEwubWQKbG9jYXRvcjogbGluZXMgMS00CgojIEp1bmlvciByZWxheQoKQmliIHBpY2t1cCBmb3IgdGhlIGp1bmlvciByZWxheSBpcyBhdCB0aGUgd2VzdCBnYXRlIG9uIFNhdHVyZGF5LCAwNzowMOKAkzA4OjAwLiBUaGUgdGVhbSBjYXB0YWluIGNvbGxlY3RzIG9uZSBlbnZlbG9wZSBmb3IgdGhlIHdob2xlIHRlYW0uYmlkeEdzaGEyNTYtNDFkMWQ3ZGY3YjIwMmEwYmUwYmUyOTdmZWNhYTYxM2MwZTk2NTU5YmVkOTMwZDBlMzZmYmI0YTU1MTgxMGRhMmRraW5kZWNodW5rZG1ldGGjZ2xvY2F0b3JpbGluZXMgMS00ZHBhdGh1c2tpbGxzL3JlbGF5L1NLSUxMLm1kZXNjb3BlZnNraWxsc0tTRUcCAQAAFAQAAAAAAADiv04O/nwZ6MGYh4XQrtk5U0pnrvXkh8n4Q3qyoGZlqoKqZWFjdG9yaWtub2xvLWJveGxhY3RvckNvdW50ZXICYmlkeEdzaGEyNTYtMDY3NzVjMGNkZGFlMzNmYjA2MmM2MzJlY2Y4MTZmYzJkNjk4YWEyYmEyMWU1YWJiY2IyY2ZjM2MxNjkyMWZiNGRraW5kbGRvY3VtZW50LnB1dGdwYXJlbnRzgXhHc2hhMjU2LTZmYmQwNTc1YmUzN2YwZDJhZTg3NzEzYmVlZGQyOWQyZTIyYjBlYzQ3ZDVjNjdiZTg0MmZjNmM5NWIyOTUzNzZncGF5bG9hZHhHc2hhMjU2LTQxZDFkN2RmN2IyMDJhMGJlMGJlMjk3ZmVjYWE2MTNjMGU5NjU1OWJlZDkzMGQwZTM2ZmJiNGE1NTE4MTBkYTJqcHJvdmVuYW5jZaFob2JqZWN0SWR4R3NoYTI1Ni00MWQxZDdkZjdiMjAyYTBiZTBiZTI5N2ZlY2FhNjEzYzBlOTY1NTliZWQ5MzBkMGUzNmZiYjRhNTUxODEwZGEyZnRhcmdldHhHc2hhMjU2LTQxZDFkN2RmN2IyMDJhMGJlMGJlMjk3ZmVjYWE2MTNjMGU5NjU1OWJlZDkzMGQwZTM2ZmJiNGE1NTE4MTBkYTJtdHJhbnNhY3Rpb25JZHhHc2hhMjU2LTZmYmQwNTc1YmUzN2YwZDJhZTg3NzEzYmVlZGQyOWQyZTIyYjBlYzQ3ZDVjNjdiZTg0MmZjNmM5NWIyOTUzNzZndmVyc2lvbgGqZWFjdG9yaWtub2xvLWJveGxhY3RvckNvdW50ZXIBYmlkeEdzaGEyNTYtZTY4ODQ5NGI3MGNlOTMxNDgyZDczNmRiZTVjODU2ZTdlODMyNTkyNzA3NjcyM2JkNWE3YWJhMDIxYjBjN2UwN2RraW5kbGRvY3VtZW50LnB1dGdwYXJlbnRzgGdwYXlsb2FkeEdzaGEyNTYtMmM2MWNiMjE0MzU1OWQyODEwMjBhM2FjZGNlMTQ2MmM4YWJhMWFlYzI1YmFkYjRjNGEwOThlNDE4YzFiOWEwY2pwcm92ZW5hbmNloWhvYmplY3RJZHhHc2hhMjU2LTJjNjFjYjIxNDM1NTlkMjgxMDIwYTNhY2RjZTE0NjJjOGFiYTFhZWMyNWJhZGI0YzRhMDk4ZTQxOGMxYjlhMGNmdGFyZ2V0eEdzaGEyNTYtMmM2MWNiMjE0MzU1OWQyODEwMjBhM2FjZGNlMTQ2MmM4YWJhMWFlYzI1YmFkYjRjNGEwOThlNDE4YzFiOWEwY210cmFuc2FjdGlvbklkeEdzaGEyNTYtNmZiZDA1NzViZTM3ZjBkMmFlODc3MTNiZWVkZDI5ZDJlMjJiMGVjNDdkNWM2N2JlODQyZmM2Yzk1YjI5NTM3Nmd2ZXJzaW9uAUtTRUcDAQAAPwMAAAAAAADjSpMX7k8UaBRdv4P2LyslDUkvTBFVJVUwTBvYWnxDdq1lYWN0b3Jpa25vbG8tYm94aWV2ZW50Um9vdHhHc2hhMjU2LTk4Y2FhOTI3NGI4ZWVmZTkxZmIzMGNlZTIzY2I3ZDVkM2FhNmU0YzcyZmQyYjdhNzkyOTdmZTIyMjg4YTQ0MmFyZXZlbnRTZWdtZW50RGlnZXN0eEdzaGEyNTYtZTJiZjRlMGVmZTdjMTllOGMxOTg4Nzg1ZDBhZWQ5Mzk1MzRhNjdhZWY1ZTQ4N2M5Zjg0MzdhYjJhMDY2NjVhYWpvYmplY3RSb290eEdzaGEyNTYtMmQzZmYyZjkwODg2YWFlNzI2ZmUxNjFlMWRiYzg3OTBlYzY5NmVjZjZhYWJlMWJhMWIzZmEwYjMyYjA4YzRiNXNvYmplY3RTZWdtZW50RGlnZXN0eEdzaGEyNTYtYmI1ZTIyM2RiZGEzOGI0MGZlMTY2OTY5MWI3MGI4YWEyMmY2MTMzMTg2ZDQxY2QzY2QzOTkxZTI0MjY3M2RkYmdwYXJlbnRzgGpwb2xpY3lSb290eEdzaGEyNTYtZjhhMjJhNWYxY2MzNzAwYWYxNTA1NjM0M2JhODM3MmM4MDkyN2ZlNWM2MThiZDY5YTlmZmViNDY2MDhkZjMzNm9ydW50aW1lQ29udHJhY3R4R3NoYTI1Ni0yMWMxNGNiZjkxMzliN2NiMzE4NmU5MDgxNjY4NjY4YTdkYWI3NjJmNDkwYTExYzRhODZiZWQ1YzBlYWQyY2E4anNjaGVtYVJvb3R4R3NoYTI1Ni1iYWJhZjY0YzFjMGU2NzM0MTE1MDRiOWQwMTVmNjJlNzIzYjkwNTgwMzViN2Q1ZTU2NzhiYmIzMDE2M2E1ZTg2aHNlcXVlbmNlAW90cmFuc2FjdGlvblJvb3R4R3NoYTI1Ni01ZWU3MDY3ZjAyMGEyZmRjNmE3ZTAxODdlNWJkODJiNmNkMWMyYzgxMTdhNzlmYWY3ZjhmYWU2NDU0MjZkYTE1Z3ZlcnNpb24BZXZpZXdzoWdsZXhpY2FseEdzaGEyNTYtNTk3Y2RlOTNkNjViYzU1YTVmYmI3M2Y0MjBmMGYzYTgxNmY3MDU0NzYwMjdjYmM2MGUyODBmN2E5NzVhYjVlYw==",pin:{sha256:"25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",stateRoot:"sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",id:"pickup",principal:"box:reader"},rows:[["041","junior relay"],["041","city marathon"],["042","shuttle parking"],["043","relay lockers"],["044","bib pickup"]],evidence:[{position:0,receiptId:"qr_8e625789237a4bbdb27137b1",receiptJson:`{
+  "version": "knolo-receipt-bundle-v1",
+  "type": "openclaw-knolo-query-v1",
+  "pack": {
+    "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+    "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7"
+  },
+  "principal": "box:reader",
+  "policy": {
+    "version": 1,
+    "default": "deny",
+    "rules": [
+      {
+        "effect": "allow",
+        "action": "query",
+        "principal": "box:reader",
+        "kind": "chunk"
+      },
+      {
+        "effect": "allow",
+        "action": "read",
+        "principal": "box:reader",
+        "kind": "chunk"
+      }
+    ]
+  },
+  "redacted": {
+    "caller": true
+  },
+  "receipt": {
+    "version": "openclaw-knolo-query-v1",
+    "receiptId": "qr_8e625789237a4bbdb27137b1",
+    "createdAt": "2026-12-18T16:28:16.046Z",
+    "imageId": "pickup",
+    "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+    "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+    "query": "junior relay",
+    "match": "all",
+    "hitCount": 1,
+    "durationMs": 7,
+    "queryResult": {
+      "version": 1,
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "plan": {
+        "version": 1,
+        "source": "knowledge-image-v5",
+        "kind": "chunk",
+        "filters": [],
+        "search": null,
+        "limit": 2,
+        "textQuery": {
+          "mode": "all",
+          "terms": [
+            {
+              "text": "junior",
+              "phrase": false
+            },
+            {
+              "text": "relay",
+              "phrase": false
+            }
+          ],
+          "rank": "relevance"
+        }
+      },
+      "planRoot": "sha256-9e64760c51cffc136434ca43fb347184bb97519c05e27803f8195015b8884416",
+      "hits": [
+        {
+          "objectId": "sha256-41d1d7df7b202a0be0be297fecaa613c0e96559bed930d0e36fbb4a551810da2",
+          "kind": "chunk"
+        }
+      ],
+      "resultRoot": "sha256-68479baaf0f29ed0a93768f36473b9c9385f6f962be857537e115ac68aeb8bb2"
+    },
+    "authorization": {
+      "version": 1,
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "policyRoot": "sha256-f8a22a5f1cc3700af15056343ba8372c80927fe5c618bd69a9ffeb46608df336",
+      "planRoot": "sha256-9e64760c51cffc136434ca43fb347184bb97519c05e27803f8195015b8884416",
+      "principal": "box:reader",
+      "action": "query",
+      "decision": "allow",
+      "allowedHits": [
+        {
+          "objectId": "sha256-41d1d7df7b202a0be0be297fecaa613c0e96559bed930d0e36fbb4a551810da2",
+          "kind": "chunk"
+        }
+      ],
+      "deniedHits": [],
+      "authorizationRoot": "sha256-4e5db48d74f7e1fae2cdc9c32fde1cb8a08f93ce37bf13e8eccbb7389ea6ccca"
+    },
+    "returned": [
+      {
+        "objectId": "sha256-41d1d7df7b202a0be0be297fecaa613c0e96559bed930d0e36fbb4a551810da2",
+        "start": 0,
+        "end": 204
+      }
+    ]
+  }
+}
+`},{position:1,receiptId:"qr_f7513ead56354efb94b9e211",receiptJson:`{
+  "version": "knolo-receipt-bundle-v1",
+  "type": "openclaw-knolo-query-v1",
+  "pack": {
+    "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+    "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7"
+  },
+  "principal": "box:reader",
+  "policy": {
+    "version": 1,
+    "default": "deny",
+    "rules": [
+      {
+        "effect": "allow",
+        "action": "query",
+        "principal": "box:reader",
+        "kind": "chunk"
+      },
+      {
+        "effect": "allow",
+        "action": "read",
+        "principal": "box:reader",
+        "kind": "chunk"
+      }
+    ]
+  },
+  "redacted": {
+    "caller": true
+  },
+  "receipt": {
+    "version": "openclaw-knolo-query-v1",
+    "receiptId": "qr_f7513ead56354efb94b9e211",
+    "createdAt": "2026-12-18T16:28:16.094Z",
+    "imageId": "pickup",
+    "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+    "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+    "query": "city marathon",
+    "match": "all",
+    "hitCount": 1,
+    "durationMs": 5,
+    "queryResult": {
+      "version": 1,
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "plan": {
+        "version": 1,
+        "source": "knowledge-image-v5",
+        "kind": "chunk",
+        "filters": [],
+        "search": null,
+        "limit": 2,
+        "textQuery": {
+          "mode": "all",
+          "terms": [
+            {
+              "text": "city",
+              "phrase": false
+            },
+            {
+              "text": "marathon",
+              "phrase": false
+            }
+          ],
+          "rank": "relevance"
+        }
+      },
+      "planRoot": "sha256-ac0940f86194d463c1dad665e95e008753f4237de8d7aeafbd28751f0a6f7794",
+      "hits": [
+        {
+          "objectId": "sha256-2c61cb2143559d281020a3acdce1462c8aba1aec25badb4c4a098e418c1b9a0c",
+          "kind": "chunk"
+        }
+      ],
+      "resultRoot": "sha256-c929fc27fa1c592e420efd4985b756a3062dce093bc2366860eb1e4a869fec5d"
+    },
+    "authorization": {
+      "version": 1,
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "policyRoot": "sha256-f8a22a5f1cc3700af15056343ba8372c80927fe5c618bd69a9ffeb46608df336",
+      "planRoot": "sha256-ac0940f86194d463c1dad665e95e008753f4237de8d7aeafbd28751f0a6f7794",
+      "principal": "box:reader",
+      "action": "query",
+      "decision": "allow",
+      "allowedHits": [
+        {
+          "objectId": "sha256-2c61cb2143559d281020a3acdce1462c8aba1aec25badb4c4a098e418c1b9a0c",
+          "kind": "chunk"
+        }
+      ],
+      "deniedHits": [],
+      "authorizationRoot": "sha256-6ffa1d83b9a75d89fb97cfcdb33f1ea71c1b8bcff6c0fc963331b3047acb6921"
+    },
+    "returned": [
+      {
+        "objectId": "sha256-2c61cb2143559d281020a3acdce1462c8aba1aec25badb4c4a098e418c1b9a0c",
+        "start": 0,
+        "end": 190
+      }
+    ]
+  }
+}
+`},{position:2,receiptId:"qr_fc0784e49e7842d28a2b578e",receiptJson:`{
+  "version": "knolo-receipt-bundle-v1",
+  "type": "openclaw-knolo-query-v1",
+  "pack": {
+    "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+    "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7"
+  },
+  "principal": "box:reader",
+  "policy": {
+    "version": 1,
+    "default": "deny",
+    "rules": [
+      {
+        "effect": "allow",
+        "action": "query",
+        "principal": "box:reader",
+        "kind": "chunk"
+      },
+      {
+        "effect": "allow",
+        "action": "read",
+        "principal": "box:reader",
+        "kind": "chunk"
+      }
+    ]
+  },
+  "redacted": {
+    "caller": true
+  },
+  "receipt": {
+    "version": "openclaw-knolo-query-v1",
+    "receiptId": "qr_fc0784e49e7842d28a2b578e",
+    "createdAt": "2026-12-18T16:28:16.097Z",
+    "imageId": "pickup",
+    "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+    "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+    "query": "shuttle parking",
+    "match": "none",
+    "hitCount": 0,
+    "durationMs": 9,
+    "queryResult": {
+      "version": 1,
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "plan": {
+        "version": 1,
+        "source": "knowledge-image-v5",
+        "kind": "chunk",
+        "filters": [],
+        "search": null,
+        "limit": 2,
+        "textQuery": {
+          "mode": "all",
+          "terms": [
+            {
+              "text": "shuttle",
+              "phrase": false
+            },
+            {
+              "text": "parking",
+              "phrase": false
+            }
+          ],
+          "rank": "relevance"
+        }
+      },
+      "planRoot": "sha256-ef4ffb099c8c6086495f4b617051549e9f3a8b05630a1b0c89331cdb71a2b8e9",
+      "hits": [],
+      "resultRoot": "sha256-2d37c6d2ea448b3bd4b05d4bf3680a37b2f903fe2bc581792dc4f99a10d3d395"
+    },
+    "authorization": {
+      "version": 1,
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "policyRoot": "sha256-f8a22a5f1cc3700af15056343ba8372c80927fe5c618bd69a9ffeb46608df336",
+      "planRoot": "sha256-ef4ffb099c8c6086495f4b617051549e9f3a8b05630a1b0c89331cdb71a2b8e9",
+      "principal": "box:reader",
+      "action": "query",
+      "decision": "allow",
+      "allowedHits": [],
+      "deniedHits": [],
+      "authorizationRoot": "sha256-2a81b9224f4710d8b8458fc5659c56ed379a35f1ca37e7fc34552988a107156d"
+    },
+    "returned": []
+  }
+}
+`},{position:3,receiptId:"qr_f7fb401f53f74c2cb66e7ab1",receiptJson:`{
+  "version": "knolo-receipt-bundle-v1",
+  "type": "openclaw-knolo-query-v1",
+  "pack": {
+    "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+    "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7"
+  },
+  "principal": "box:reader",
+  "policy": {
+    "version": 1,
+    "default": "deny",
+    "rules": [
+      {
+        "effect": "allow",
+        "action": "query",
+        "principal": "box:reader",
+        "kind": "chunk"
+      },
+      {
+        "effect": "allow",
+        "action": "read",
+        "principal": "box:reader",
+        "kind": "chunk"
+      }
+    ]
+  },
+  "redacted": {
+    "caller": true
+  },
+  "receipt": {
+    "version": "openclaw-knolo-query-v1",
+    "receiptId": "qr_f7fb401f53f74c2cb66e7ab1",
+    "createdAt": "2026-12-18T16:28:16.078Z",
+    "imageId": "pickup",
+    "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+    "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+    "query": "relay lockers",
+    "match": "partial",
+    "hitCount": 1,
+    "durationMs": 10,
+    "queryResult": {
+      "version": 1,
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "plan": {
+        "version": 1,
+        "source": "knowledge-image-v5",
+        "kind": "chunk",
+        "filters": [],
+        "search": null,
+        "limit": 2,
+        "textQuery": {
+          "mode": "partial",
+          "terms": [
+            {
+              "text": "relay",
+              "phrase": false
+            },
+            {
+              "text": "lockers",
+              "phrase": false
+            }
+          ],
+          "rank": "relevance"
+        }
+      },
+      "planRoot": "sha256-4496c8cda266cc574b94e04b5ab6216357a633b54df8f46ea5804a1da885ebc7",
+      "hits": [
+        {
+          "objectId": "sha256-41d1d7df7b202a0be0be297fecaa613c0e96559bed930d0e36fbb4a551810da2",
+          "kind": "chunk"
+        }
+      ],
+      "resultRoot": "sha256-a301d930e21cb3ea18bcc21023cc3d1e4b17f2ad61e593eaaa69fdc140d37726"
+    },
+    "authorization": {
+      "version": 1,
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "policyRoot": "sha256-f8a22a5f1cc3700af15056343ba8372c80927fe5c618bd69a9ffeb46608df336",
+      "planRoot": "sha256-4496c8cda266cc574b94e04b5ab6216357a633b54df8f46ea5804a1da885ebc7",
+      "principal": "box:reader",
+      "action": "query",
+      "decision": "allow",
+      "allowedHits": [
+        {
+          "objectId": "sha256-41d1d7df7b202a0be0be297fecaa613c0e96559bed930d0e36fbb4a551810da2",
+          "kind": "chunk"
+        }
+      ],
+      "deniedHits": [],
+      "authorizationRoot": "sha256-c55a11aa9588b81db02938c46bf5c15af1c0c63c7c1499fe600fabeb68b53118"
+    },
+    "returned": [
+      {
+        "objectId": "sha256-41d1d7df7b202a0be0be297fecaa613c0e96559bed930d0e36fbb4a551810da2",
+        "start": 0,
+        "end": 204
+      }
+    ]
+  }
+}
+`},{position:4,receiptId:"qr_c93aa8ea33654f5e9e0151c5",receiptJson:`{
+  "version": "knolo-receipt-bundle-v1",
+  "type": "openclaw-knolo-query-v1",
+  "pack": {
+    "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+    "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7"
+  },
+  "principal": "box:reader",
+  "policy": {
+    "version": 1,
+    "default": "deny",
+    "rules": [
+      {
+        "effect": "allow",
+        "action": "query",
+        "principal": "box:reader",
+        "kind": "chunk"
+      },
+      {
+        "effect": "allow",
+        "action": "read",
+        "principal": "box:reader",
+        "kind": "chunk"
+      }
+    ]
+  },
+  "redacted": {
+    "caller": true
+  },
+  "receipt": {
+    "version": "openclaw-knolo-query-v1",
+    "receiptId": "qr_c93aa8ea33654f5e9e0151c5",
+    "createdAt": "2026-12-18T16:28:16.092Z",
+    "imageId": "pickup",
+    "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+    "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+    "query": "bib pickup",
+    "match": "all",
+    "hitCount": 2,
+    "durationMs": 3,
+    "queryResult": {
+      "version": 1,
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "plan": {
+        "version": 1,
+        "source": "knowledge-image-v5",
+        "kind": "chunk",
+        "filters": [],
+        "search": null,
+        "limit": 2,
+        "textQuery": {
+          "mode": "all",
+          "terms": [
+            {
+              "text": "bib",
+              "phrase": false
+            },
+            {
+              "text": "pickup",
+              "phrase": false
+            }
+          ],
+          "rank": "relevance"
+        }
+      },
+      "planRoot": "sha256-5ef246d14ec8f5ca0568a48a4e29c6425c6509af7f4f22ca0c105df92cc8f23a",
+      "hits": [
+        {
+          "objectId": "sha256-2c61cb2143559d281020a3acdce1462c8aba1aec25badb4c4a098e418c1b9a0c",
+          "kind": "chunk"
+        },
+        {
+          "objectId": "sha256-41d1d7df7b202a0be0be297fecaa613c0e96559bed930d0e36fbb4a551810da2",
+          "kind": "chunk"
+        }
+      ],
+      "resultRoot": "sha256-05838c3f9a42323db190f374bc1f0d2f31acd294f810cebf58f1d5972c7ba188"
+    },
+    "authorization": {
+      "version": 1,
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "policyRoot": "sha256-f8a22a5f1cc3700af15056343ba8372c80927fe5c618bd69a9ffeb46608df336",
+      "planRoot": "sha256-5ef246d14ec8f5ca0568a48a4e29c6425c6509af7f4f22ca0c105df92cc8f23a",
+      "principal": "box:reader",
+      "action": "query",
+      "decision": "allow",
+      "allowedHits": [
+        {
+          "objectId": "sha256-2c61cb2143559d281020a3acdce1462c8aba1aec25badb4c4a098e418c1b9a0c",
+          "kind": "chunk"
+        },
+        {
+          "objectId": "sha256-41d1d7df7b202a0be0be297fecaa613c0e96559bed930d0e36fbb4a551810da2",
+          "kind": "chunk"
+        }
+      ],
+      "deniedHits": [],
+      "authorizationRoot": "sha256-38f11a6accac14565b6d71ced6f68aeb46dcc376d479e018280870a3b4a6e66b"
+    },
+    "returned": [
+      {
+        "objectId": "sha256-2c61cb2143559d281020a3acdce1462c8aba1aec25badb4c4a098e418c1b9a0c",
+        "start": 0,
+        "end": 190
+      },
+      {
+        "objectId": "sha256-41d1d7df7b202a0be0be297fecaa613c0e96559bed930d0e36fbb4a551810da2",
+        "start": 0,
+        "end": 204
+      }
+    ]
+  }
+}
+`}]}});function _(){try{return new TextDecoder}catch{return{decode:e=>{let t="";for(let n=0;n<e.length;){let r=e[n++];if(r<128)t+=String.fromCharCode(r);else if((r&224)===192){let o=e[n++]&63,i=(r&31)<<6|o;t+=String.fromCharCode(i)}else if((r&240)===224){let o=e[n++]&63,i=e[n++]&63,s=(r&15)<<12|o<<6|i;t+=String.fromCharCode(s)}else{let o=e[n++]&63,i=e[n++]&63,s=e[n++]&63,a=(r&7)<<18|o<<12|i<<6|s;a-=65536,t+=String.fromCharCode(55296+(a>>10),56320+(a&1023))}}return t}}}}function K(){try{return new TextEncoder}catch{return{encode:e=>{let t=[];for(let n=0;n<e.length;n++){let r=e.charCodeAt(n);if(r>=55296&&r<=56319&&n+1<e.length){let o=e.charCodeAt(++n);r=65536+(r-55296<<10)+(o-56320)}r<128?t.push(r):r<2048?t.push(192|r>>6,128|r&63):r<65536?t.push(224|r>>12,128|r>>6&63,128|r&63):t.push(240|r>>18,128|r>>12&63,128|r>>6&63,128|r&63)}return new Uint8Array(t)}}}}var se=te(()=>{b()});function re(e){let t=e.length*8,n=e.length+9+63>>6<<6,r=new Uint8Array(n);r.set(e),r[e.length]=128;let o=new DataView(r.buffer);o.setUint32(n-4,t>>>0,!1),o.setUint32(n-8,Math.floor(t/4294967296)>>>0,!1);let i=1779033703,s=3144134277,a=1013904242,c=2773480762,f=1359893119,d=2600822924,l=528734635,u=1541459225,y=new Uint32Array(64);for(let m=0;m<r.length;m+=64){for(let V=0;V<16;V++)y[V]=o.getUint32(m+V*4,!1);for(let V=16;V<64;V++){let Z=J(y[V-15],7)^J(y[V-15],18)^y[V-15]>>>3,H=J(y[V-2],17)^J(y[V-2],19)^y[V-2]>>>10;y[V]=y[V-16]+Z+y[V-7]+H>>>0}let x=i,g=s,R=a,h=c,p=f,k=d,A=l,j=u;for(let V=0;V<64;V++){let Z=J(p,6)^J(p,11)^J(p,25),H=p&k^~p&A,W=j+Z+H+Fn[V]+y[V]>>>0,tt=J(x,2)^J(x,13)^J(x,22),$=x&g^x&R^g&R,pe=tt+$>>>0;j=A,A=k,k=p,p=h+W>>>0,h=R,R=g,g=x,x=W+pe>>>0}i=i+x>>>0,s=s+g>>>0,a=a+R>>>0,c=c+h>>>0,f=f+p>>>0,d=d+k>>>0,l=l+A>>>0,u=u+j>>>0}return[i,s,a,c,f,d,l,u].map(m=>m.toString(16).padStart(8,"0")).join("")}var Fn,J,Be=te(()=>{b();Fn=new Uint32Array([1116352408,1899447441,3049323471,3921009573,961987163,1508970993,2453635748,2870763221,3624381080,310598401,607225278,1426881987,1925078388,2162078206,2614888103,3248222580,3835390401,4022224774,264347078,604807628,770255983,1249150122,1555081692,1996064986,2554220882,2821834349,2952996808,3210313671,3336571891,3584528711,113926993,338241895,666307205,773529912,1294757372,1396182291,1695183700,1986661051,2177026350,2456956037,2730485921,2820302411,3259730800,3345764771,3516065817,3600352804,4094571909,275423344,430227734,506948616,659060556,883997877,958139571,1322822218,1537002063,1747873779,1955562222,2024104815,2227730452,2361852424,2428436474,2756734187,3204031479,3329325298]),J=(e,t)=>e>>>t|e<<32-t});function w(e){let t=[];return Qe(e,t),Uint8Array.from(t)}function E(e,t){return`${we}${re(qn(K().encode(`knolo:${e}:v1\0`),t))}`}function ce(e){if(!e.startsWith(we)||e.length!==we.length+64)throw new Error(`Invalid digest: ${e}`);let t=e.slice(we.length),n=new Uint8Array(32);for(let r=0;r<n.length;r++){let o=Number.parseInt(t.slice(r*2,r*2+2),16);if(!Number.isInteger(o))throw new Error(`Invalid digest: ${e}`);n[r]=o}return n}function Dn(e){return Array.isArray(e)||e!==null&&typeof e=="object"&&!(e instanceof Uint8Array)}function Qe(e,t,n=1){if(Dn(e)&&n>Se)throw new Error("V5 CBOR nesting exceeds the limit.");if(e===null){t.push(246);return}if(typeof e=="boolean"){t.push(e?245:244);return}if(typeof e=="string"){let o=K().encode(e);ae(3,o.length,t),Qt(t,o);return}if(e instanceof Uint8Array){ae(2,e.length,t),Qt(t,e);return}if(typeof e=="number"||typeof e=="bigint"){if(typeof e=="number"&&!Number.isSafeInteger(e))throw new Error("V5 CBOR numbers must be safe integers.");let o=typeof e=="number"?BigInt(e):e;o>=0n?ae(0,o,t):ae(1,-1n-o,t);return}if(Array.isArray(e)){ae(4,e.length,t);for(let o of e)Qe(o,t,n+1);return}let r=Object.entries(e).sort(([o],[i])=>ot(o,i));ae(5,r.length,t);for(let[o,i]of r)Qe(o,t,n+1),Qe(i,t,n+1)}function Qt(e,t){for(let n=0;n<t.length;n++)e.push(t[n])}function ae(e,t,n){let r=BigInt(t);if(r<0n||r>0xffffffffffffffffn)throw new Error("V5 CBOR integer exceeds 64-bit range.");if(r<24n)n.push(e<<5|Number(r));else if(r<=0xffn)n.push(e<<5|24,Number(r));else if(r<=0xffffn)n.push(e<<5|25,Number(r>>8n),Number(r&0xffn));else if(r<=0xffffffffn)n.push(e<<5|26,Number(r>>24n&0xffn),Number(r>>16n&0xffn),Number(r>>8n&0xffn),Number(r&0xffn));else{n.push(e<<5|27);for(let o=56n;o>=0n;o-=8n)n.push(Number(r>>o&0xffn))}}function ot(e,t){let n=K().encode(e),r=K().encode(t);for(let o=0;o<Math.min(n.length,r.length);o++)if(n[o]!==r[o])return n[o]-r[o];return n.length-r.length}function M(e){let t=new rt(e),n=t.read();if(!t.done)throw new Error("Trailing bytes in V5 CBOR payload.");if(!Kn(w(n),e))throw new Error("Non-canonical V5 CBOR payload.");return n}function xe(e){return M(e)}function Ee(e){return`${we}${Array.from(e,t=>t.toString(16).padStart(2,"0")).join("")}`}function qn(e,t){let n=new Uint8Array(e.length+t.length);return n.set(e),n.set(t,e.length),n}function Kn(e,t){return e.length===t.length&&e.every((n,r)=>n===t[r])}var we,Se,rt,ne=te(()=>{b();Be();se();we="sha256-",Se=32;rt=class{constructor(t){this.bytes=t,this.offset=0}get done(){return this.offset===this.bytes.length}read(t=1){let n=this.readByte(),r=n>>5,o=n&31;if((r===4||r===5)&&t>Se)throw new Error("V5 CBOR nesting exceeds the limit.");if(r===0)return this.readLength(o);if(r===1)return-1n-this.readLength(o);if(r===2)return this.readBytes(this.readLength(o));if(r===3)return _().decode(this.readBytes(this.readLength(o)));if(r===4){let i=this.readCollectionLength(o,1),s=[];for(let a=0;a<i;a++)s.push(this.read(t+1));return s}if(r===5){let i=this.readCollectionLength(o,2),s={};for(let a=0;a<i;a++){let c=this.read(t+1);if(typeof c!="string")throw new Error("V5 CBOR map key must be text.");if(Object.prototype.hasOwnProperty.call(s,c))throw new Error("Duplicate V5 CBOR map key.");Object.defineProperty(s,c,{value:this.read(t+1),enumerable:!0,writable:!0,configurable:!0})}return s}if(r===7&&o===20)return!1;if(r===7&&o===21)return!0;if(r===7&&o===22)return null;throw new Error("Unsupported V5 CBOR value.")}readCollectionLength(t,n){let r=this.readLength(t);if(r>BigInt(Math.floor((this.bytes.length-this.offset)/n)))throw new Error("Truncated V5 CBOR collection.");return Number(r)}readByte(){if(this.offset>=this.bytes.length)throw new Error("Truncated V5 CBOR value.");return this.bytes[this.offset++]}readLength(t){if(t<24)return BigInt(t);if(t===24)return BigInt(this.readByte());if(t===25)return BigInt(this.readByte()*256+this.readByte());if(t===26)return BigInt(this.readByte()*16777216+this.readByte()*65536+this.readByte()*256+this.readByte());if(t===27){let n=0n;for(let r=0;r<8;r++)n=n<<8n|BigInt(this.readByte());return n}throw new Error("Indefinite-length V5 CBOR is not allowed.")}readBytes(t){if(t>BigInt(this.bytes.length-this.offset))throw new Error("Truncated V5 CBOR byte string.");let n=Number(t),r=this.bytes.slice(this.offset,this.offset+n);return this.offset+=n,r}}});function it(e){if(typeof e=="number"){if(!Number.isSafeInteger(e)||e<0)throw new RangeError("VQF integer must be an unsigned safe integer.");e=BigInt(e)}if(typeof e!="bigint"||e<0n||e>Ln)throw new RangeError("VQF integer exceeds the unsigned 64-bit range.");return e}function St(e,t){let n=it(e);do{let r=Number(n&0x7fn);n>>=7n,t.push(n===0n?r:r|128)}while(n!==0n)}function st(e,t){if(!Number.isSafeInteger(t)||t<0||t>e.length)throw new RangeError("Invalid VQF varint offset.");let n=0n;for(let r=0;r<10;r++){if(t+r>=e.length)throw new Error("Truncated VQF varint.");let o=e[t+r];if(r===9&&o>1)throw new RangeError("VQF varint exceeds the unsigned 64-bit range.");if(n|=BigInt(o&127)<<BigInt(7*r),(o&128)===0){if(r>0&&o===0)throw new Error("Non-canonical VQF varint.");return{value:n,nextOffset:t+r+1}}}throw new RangeError("VQF varint exceeds the unsigned 64-bit range.")}function Ot(e,t=Number.MAX_SAFE_INTEGER){if(!Number.isSafeInteger(t)||t<0)throw new RangeError("Invalid VQF numeric bound.");if(e<0n||e>BigInt(t))throw new RangeError("VQF integer exceeds the numeric bound.");return Number(e)}var Ln,at=te(()=>{b();Ln=(1n<<64n)-1n});function Q(e){if(!Number.isSafeInteger(e)||e<0||e>Oe)throw new RangeError("Invalid VQF byte buffer limit.")}var Oe,O,X=te(()=>{b();at();Oe=512*1024*1024;O=class{constructor(t,n=Oe){if(this.bytes=t,this.cursor=0,Q(n),t.length>n)throw new RangeError("VQF input exceeds the byte buffer limit.");this.view=new DataView(t.buffer,t.byteOffset,t.byteLength)}get offset(){return this.cursor}get remaining(){return this.bytes.length-this.cursor}require(t){if(!Number.isSafeInteger(t)||t<0||t>this.remaining)throw new RangeError("Invalid or truncated VQF byte range.")}readByte(){return this.require(1),this.bytes[this.cursor++]}readBytes(t){this.require(t);let n=Uint8Array.from(this.bytes.subarray(this.cursor,this.cursor+t));return this.cursor+=t,n}readUint16LE(){this.require(2);let t=this.view.getUint16(this.cursor,!0);return this.cursor+=2,t}readUint32LE(){this.require(4);let t=this.view.getUint32(this.cursor,!0);return this.cursor+=4,t}readUint64LE(){this.require(8);let t=this.view.getBigUint64(this.cursor,!0);return this.cursor+=8,t}readUVarint(){let t=st(this.bytes,this.cursor);return this.cursor=t.nextOffset,t.value}readUVarintNumber(t=Number.MAX_SAFE_INTEGER){let n=st(this.bytes,this.cursor),r=Ot(n.value,t);return this.cursor=n.nextOffset,r}assertFinished(){if(this.remaining!==0)throw new Error("Trailing VQF bytes.")}}});var L,de=te(()=>{b();at();X();L=class{constructor(t=Oe){this.maxBytes=t,this.cursor=0,Q(t),this.bytes=new Uint8Array(Math.min(64,t))}get length(){return this.cursor}reserve(t){if(t>this.maxBytes-this.cursor)throw new RangeError("VQF output exceeds the byte buffer limit.");let n=this.cursor+t;if(n<=this.bytes.length)return;let r=new Uint8Array(Math.min(this.maxBytes,Math.max(n,this.bytes.length*2)));r.set(this.bytes),this.bytes=r}checkInteger(t,n){if(!Number.isSafeInteger(t)||t<0||t>n)throw new RangeError("Invalid VQF fixed-width unsigned integer.")}writeByte(t){this.checkInteger(t,255),this.reserve(1),this.bytes[this.cursor++]=t}writeBytes(t){this.reserve(t.length),this.bytes.set(t,this.cursor),this.cursor+=t.length}writeUint16LE(t){this.checkInteger(t,65535),this.reserve(2),new DataView(this.bytes.buffer).setUint16(this.cursor,t,!0),this.cursor+=2}writeUint32LE(t){this.checkInteger(t,4294967295),this.reserve(4),new DataView(this.bytes.buffer).setUint32(this.cursor,t,!0),this.cursor+=4}writeUint64LE(t){let n=it(t);this.reserve(8),new DataView(this.bytes.buffer).setBigUint64(this.cursor,n,!0),this.cursor+=8}writeUVarint(t){let n=[];St(t,n),this.reserve(n.length),this.bytes.set(n,this.cursor),this.cursor+=n.length}finish(){return this.bytes.slice(0,this.cursor)}}});function T(e={}){let t=e.maxEntries??1e6,n=e.maxBytes??64*1024*1024;if(Q(n),!Number.isSafeInteger(t)||t<0||t>1e6)throw new RangeError("Invalid VQF table entry limit.");return{maxEntries:t,maxBytes:n}}function v(e,t){for(let n=0;n<Math.min(e.length,t.length);n++)if(e[n]!==t[n])return e[n]-t[n];return e.length-t.length}function Y(e){let t=1;for(;e>=128;)e=Math.floor(e/128),t++;return t}function fe(e,t){if(!Number.isSafeInteger(e)||e<0||e>=t)throw new RangeError("Invalid VQF table ordinal.")}function U(e,t){if(typeof e!="string")throw new Error("Expected VQF string.");let n=0;for(let r=0;r<e.length;r++){let o=e.charCodeAt(r);if(o>=55296&&o<=56319){let i=e.charCodeAt(++r);if(!(i>=56320&&i<=57343))throw new Error("Invalid VQF Unicode scalar.");n+=4}else{if(o>=56320&&o<=57343)throw new Error("Invalid VQF Unicode scalar.");n+=o<128?1:o<2048?2:3}if(n>t)throw new RangeError("VQF strings exceed the byte limit.")}return K().encode(e)}function ct(e){let t=new Uint8Array(e.length+1);t[0]=97,t.set(e,1);let n=_().decode(t).slice(1);if(v(U(n,e.length),e)!==0)throw new Error("Invalid VQF UTF-8 encoding.");return n}var oe=te(()=>{b();X();se()});b();b();b();ne();se();b();ne();X();b();ne();X();de();b();X();de();oe();function Mt(e){if(typeof e!="string"||e.length!==71||!/^sha256-[0-9a-f]{64}$/.test(e))throw new Error("Invalid canonical VQF SHA-256 digest.");return Uint8Array.from({length:32},(t,n)=>Number.parseInt(e.slice(7+n*2,9+n*2),16))}var C=class e{constructor(t){this.raw=t}get count(){return this.raw.length/32}get digests(){return this.raw.slice()}static build(t,n={}){let r=T(n),o=new Map,i=0;for(let c of t){if(++i>r.maxEntries)throw new RangeError("VQF digest input exceeds the entry limit.");let f=Mt(c);if(!o.has(c)){let d=o.size+1;if(Y(d)+d*32>r.maxBytes)throw new RangeError("VQF digest table exceeds the byte limit.");o.set(c,f)}}let s=[...o.values()].sort(v);if(Y(s.length)+s.length*32>r.maxBytes)throw new RangeError("VQF digest table exceeds the byte limit.");let a=new Uint8Array(s.length*32);return s.forEach((c,f)=>a.set(c,f*32)),new e(a)}static decode(t,n={}){let r=T(n),o=new O(t,r.maxBytes),i=o.readUVarintNumber(r.maxEntries);if(i*32!==o.remaining)throw new Error("Invalid VQF digest table length.");let s=o.readBytes(i*32);for(let a=1;a<i;a++)if(v(s.subarray((a-1)*32,a*32),s.subarray(a*32,(a+1)*32))>=0)throw new Error("VQF digest table is not strictly sorted.");return o.assertFinished(),new e(s)}encode(){let t=new L(Y(this.count)+this.raw.length);return t.writeUVarint(this.count),t.writeBytes(this.raw),t.finish()}digestAt(t){return fe(t,this.count),`sha256-${Array.from(this.raw.subarray(t*32,(t+1)*32),n=>n.toString(16).padStart(2,"0")).join("")}`}ordinalOf(t){let n=Mt(t),r=0,o=this.count;for(;r<o;){let i=Math.floor((r+o)/2),s=v(this.raw.subarray(i*32,(i+1)*32),n);if(s===0)return i;s<0?r=i+1:o=i}throw new Error("Digest is absent from VQF table.")}};b();X();de();oe();var G=class e{constructor(t,n,r){this.values=t,this.encoded=n,this.maxBytes=r,this.ordinals=new Map(t.map((o,i)=>[o,i]))}get count(){return this.values.length}get strings(){return[...this.values]}static build(t,n={}){let r=T(n),o=new Map,i=0,s=0;for(let d of t){if(++i>r.maxEntries)throw new RangeError("VQF string input exceeds the entry limit.");let l=U(d,r.maxBytes-s);s+=l.length;let u=o.get(d);u?u.count++:o.set(d,{value:d,bytes:l,count:1})}let a=[],c=[],f=1;for(let d of[...o.values()].sort((l,u)=>v(l.bytes,u.bytes))){let l=Y(d.bytes.length)+d.bytes.length,u=Y(a.length+1)-Y(a.length);if(!(d.count*(1+l-(1+Y(a.length)))-l-u<=0)){if(f+=l+u,f>r.maxBytes)throw new RangeError("VQF string table exceeds the byte limit.");a.push(d.value),c.push(d.bytes)}}if(f>r.maxBytes)throw new RangeError("VQF string table exceeds the byte limit.");return new e(a,c,r.maxBytes)}static decode(t,n={}){let r=T(n),o=new O(t,r.maxBytes),i=o.readUVarintNumber(r.maxEntries);if(i>o.remaining)throw new Error("Truncated VQF string table.");let s=[],a=[];for(let c=0;c<i;c++){let f=o.readUVarintNumber(o.remaining),d=o.readBytes(f);if(c>0&&v(a[c-1],d)>=0)throw new Error("VQF string table is not strictly sorted.");s.push(ct(d)),a.push(d)}return o.assertFinished(),new e(s,a,r.maxBytes)}encode(){let t=new L(this.maxBytes);t.writeUVarint(this.count);for(let n of this.encoded)t.writeUVarint(n.length),t.writeBytes(n);return t.finish()}stringAt(t){return fe(t,this.count),this.values[t]}ordinalOf(t){return this.ordinals.get(t)}encodeValue(t){let n=new L(this.maxBytes);return this.writeValue(t,n),n.finish()}writeValue(t,n){let r=this.ordinalOf(t),o=U(t,this.maxBytes);r!==void 0&&1+Y(r)<1+Y(o.length)+o.length?(n.writeByte(1),n.writeUVarint(r)):(n.writeByte(0),n.writeUVarint(o.length),n.writeBytes(o))}decodeValue(t){let n=new O(t,this.maxBytes),r=this.readValue(n);return n.assertFinished(),r}readValue(t){let n=t.readByte(),r;if(n===0)r=ct(t.readBytes(t.readUVarintNumber(t.remaining)));else if(n===1)r=this.stringAt(t.readUVarintNumber());else throw new Error("Unknown VQF string tag.");let o=this.ordinalOf(r),i=U(r,this.maxBytes),s=o!==void 0&&1+Y(o)<1+Y(i.length)+i.length;if(n===1!==s)throw new Error("Non-canonical VQF string reference.");return r}};oe();var Ut=1,Ct=new Set(["version","id","transactionId","parents","actor","actorCounter","kind","target","payload","provenance"]);function Yn(e={}){let t=T(e),n=e.maxLogicalBytes??512*1024*1024,r=e.maxPhysicalBytes??512*1024*1024,o=e.maxEvents??t.maxEntries,i=e.maxParents??t.maxEntries,s=e.maxDigests??t.maxEntries,a=e.maxStrings??t.maxEntries;Q(n),Q(r);for(let[c,f]of Object.entries({maxEvents:o,maxParents:i,maxDigests:s,maxStrings:a}))if(!Number.isSafeInteger(f)||f<0||f>1e6)throw new RangeError(`Invalid VQF event codec ${c} limit.`);return{maxLogicalBytes:n,maxPhysicalBytes:r,maxEvents:o,maxParents:i,maxDigests:s,maxStrings:a,maxTableBytes:t.maxBytes}}function Ce(e,t){if(!e||typeof e!="object"||Array.isArray(e)||e instanceof Uint8Array)throw new Error(`Invalid VQF ${t}.`);return e}function Ve(e,t){if(typeof e!="string")throw new Error(`Invalid VQF event ${t}.`);return C.build([e],{maxEntries:1,maxBytes:33}),e}function Tt(e,t){if(typeof e!="number"&&typeof e!="bigint")throw new Error(`Invalid VQF event ${t}.`);let n=Number(e);if(!Number.isSafeInteger(n)||n<0)throw new Error(`Invalid VQF event ${t}.`);return n}function _n(e,t){if(e.length>t.maxLogicalBytes)throw new RangeError("VQF logical event payload exceeds its limit.");let n=M(e);if(!Array.isArray(n))throw new Error("Invalid VQF event payload.");if(n.length>t.maxEvents)throw new RangeError("VQF event count exceeds its limit.");let r=0;return n.map(o=>{let i=Ce(o,"event record"),s=Tt(i.version,"version"),a=Ve(i.id,"id"),c=Ve(i.transactionId,"transaction ID");if(!Array.isArray(i.parents))throw new Error("Invalid VQF event parents.");let f=i.parents.map(h=>Ve(h,"parent digest"));if(r+=f.length,r>t.maxParents)throw new RangeError("VQF event parent count exceeds its limit.");let d=i.actor,l=Tt(i.actorCounter,"actor counter"),u=i.kind,y=Ve(i.target,"target"),m=Ve(i.payload,"payload"),x=Ce(i.provenance,"event provenance");if(s!==1||typeof d!="string"||d.length===0||l<1||typeof u!="string")throw new Error("Invalid VQF event identity fields.");if(E("event",w({version:s,transactionId:c,parents:f,actor:d,actorCounter:l,kind:u,target:y,payload:m,provenance:x}))!==a)throw new Error("VQF event identity mismatch.");let R=Object.fromEntries(Object.entries(i).filter(([h])=>!Ct.has(h)));return{version:s,id:a,transactionId:c,parents:f,actor:d,actorCounter:l,kind:u,target:y,payload:m,provenance:x,extra:R}})}function Me(e,t){e.writeUVarint(t.length),e.writeBytes(t)}function Te(e,t){let n=e.readUVarintNumber(Math.min(t,e.remaining));return e.readBytes(n)}function Gn(e){return e.flatMap(t=>[t.id,t.transactionId,...t.parents,t.target,t.payload])}function Pn(e,t){let n=_n(e,t),r=C.build(Gn(n),{maxEntries:t.maxDigests,maxBytes:t.maxTableBytes}),o=G.build(n.flatMap(c=>[c.actor,c.kind]),{maxEntries:t.maxStrings,maxBytes:t.maxTableBytes}),i=new L(t.maxPhysicalBytes);i.writeByte(Ut),i.writeByte(0),Me(i,r.encode()),Me(i,o.encode()),i.writeUVarint(n.length);let s=0;for(let c of n){i.writeUVarint(c.version),i.writeUVarint(r.ordinalOf(c.id)),i.writeUVarint(r.ordinalOf(c.transactionId)),i.writeUVarint(c.parents.length);for(let f of c.parents)i.writeUVarint(r.ordinalOf(f));s+=c.parents.length,o.writeValue(c.actor,i),i.writeUVarint(c.actorCounter),o.writeValue(c.kind,i),i.writeUVarint(r.ordinalOf(c.target)),i.writeUVarint(r.ordinalOf(c.payload)),Me(i,w(c.provenance)),Me(i,w(c.extra))}let a=i.finish();return{bytes:a,statistics:{logicalBytes:e.length,physicalBytes:a.length,eventCount:n.length,parentReferenceCount:s,digestCount:r.count,stringCount:o.count}}}function Ue(e){let t=BigInt(e);return t<24n?1:t<=0xffn?2:t<=0xffffn?3:t<=0xffffffffn?5:9}function Ft(e,t){if(e===null||typeof e=="boolean")return 1;if(typeof e=="number"||typeof e=="bigint"){let o=typeof e=="number"?BigInt(e):e;return Ue(o>=0n?o:-1n-o)}if(typeof e=="string"){let o=U(e,t).length;return Ue(o)+o}if(e instanceof Uint8Array)return Ue(e.length)+e.length;let n=Ue(Array.isArray(e)?e.length:Object.keys(e).length),r=Array.isArray(e)?e:Object.entries(e).flatMap(([o,i])=>[o,i]);for(let o of r)if(n+=Ft(o,t),n>t)throw new RangeError("VQF reconstructed event payload exceeds its limit.");return n}function Dt(e,t={}){if(!(e instanceof Uint8Array))throw new Error("Expected VQF event body bytes.");let n=Yn(t.limits),r=new O(e,n.maxPhysicalBytes);if(r.readByte()!==Ut)throw new Error("Unsupported VQF event codec version.");if(r.readByte()!==0)throw new Error("Unsupported VQF event codec flags.");let o=C.decode(Te(r,n.maxTableBytes),{maxEntries:n.maxDigests,maxBytes:n.maxTableBytes}),i=G.decode(Te(r,n.maxTableBytes),{maxEntries:n.maxStrings,maxBytes:n.maxTableBytes}),s=r.readUVarintNumber(n.maxEvents);if(s>r.remaining)throw new Error("Truncated VQF event records.");let a=[],c=0;for(let u=0;u<s;u++){let y=r.readUVarintNumber(),m=o.digestAt(r.readUVarintNumber()),x=o.digestAt(r.readUVarintNumber()),g=r.readUVarintNumber(n.maxParents-c);if(g>r.remaining)throw new Error("Truncated VQF event parents.");let R=[];for(let W=0;W<g;W++)R.push(o.digestAt(r.readUVarintNumber()));c+=g;let h=i.readValue(r),p=r.readUVarintNumber(),k=i.readValue(r),A=o.digestAt(r.readUVarintNumber()),j=o.digestAt(r.readUVarintNumber()),V=Ce(M(Te(r,n.maxLogicalBytes)),"event provenance"),Z=Ce(M(Te(r,n.maxLogicalBytes)),"event extensions");if(Object.keys(Z).some(W=>Ct.has(W)))throw new Error("VQF event extensions contain a reserved key.");if(y!==1||h.length===0||p<1)throw new Error("Invalid VQF event identity fields.");let H={version:y,transactionId:x,parents:R,actor:h,actorCounter:p,kind:k,target:A,payload:j,provenance:V};if(E("event",w(H))!==m)throw new Error("VQF event identity mismatch.");a.push({...Z,id:m,...H})}r.assertFinished();let f=Ft(a,n.maxLogicalBytes);if(f>n.maxLogicalBytes)throw new RangeError("VQF logical event payload exceeds its limit.");let d=w(a);if(d.length!==f)throw new Error("VQF event payload length accounting mismatch.");let l=Pn(d,n);if(l.bytes.length!==e.length||l.bytes.some((u,y)=>u!==e[y]))throw new Error("Non-canonical VQF event body.");return{logicalPayload:d,statistics:l.statistics}}b();ne();X();de();b();Be();oe();function qt(e,t){if(!(t.length>e.length))e:for(let n=0;n<=e.length-t.length;n++){for(let r=0;r<t.length;r++)if(e[n+r]!==t[r])continue e;return n}}var Fe=class e{constructor(t,n,r){this.blobs=t,this.references=n,this.logicalBytes=r}get count(){return this.blobs.length}get ordinals(){return[...this.references]}get physicalBlobBytes(){return this.blobs.reduce((t,n)=>t+n.length,0)}get duplicateBlobBytesSaved(){return this.logicalBytes-this.physicalBlobBytes}static build(t,n={}){let r=T(n),o=n.candidateHash??re,i=new Map,s=[],a=[],c=0;for(let d of t){if(s.length>=r.maxEntries)throw new RangeError("VQF blobs exceed the entry limit.");if(!(d instanceof Uint8Array)||d.length>r.maxBytes-c)throw new RangeError("VQF blobs exceed the byte limit.");c+=d.length;let l=Uint8Array.from(d),u=o(n.candidateHash?l.slice():l),y=i.get(u)??[],m=y.find(x=>v(x,l)===0);m||(m=l,y.push(m),i.set(u,y),a.push(m)),s.push(m)}a.sort(v);let f=new Map(a.map((d,l)=>[d,l]));return new e(a,s.map(d=>f.get(d)),c)}blobAt(t){return fe(t,this.count),this.blobs[t].slice()}};oe();var Kt=1,dt=1,Lt=new Set(["id","kind","bytes","meta"]);function zn(e={}){let t=T(e),n=e.maxLogicalBytes??512*1024*1024,r=e.maxPhysicalBytes??512*1024*1024,o=e.maxObjects??t.maxEntries,i=e.maxDigests??t.maxEntries,s=e.maxStrings??t.maxEntries,a=e.maxBlobs??t.maxEntries;Q(n),Q(r);for(let[c,f]of Object.entries({maxObjects:o,maxDigests:i,maxStrings:s,maxBlobs:a}))if(!Number.isSafeInteger(f)||f<0||f>1e6)throw new RangeError(`Invalid VQF object codec ${c} limit.`);return{maxLogicalBytes:n,maxPhysicalBytes:r,maxObjects:o,maxDigests:i,maxStrings:s,maxBlobs:a,maxTableBytes:t.maxBytes}}function qe(e,t){if(!e||typeof e!="object"||Array.isArray(e)||e instanceof Uint8Array)throw new Error(`Invalid VQF ${t}.`);return e}function Zn(e,t){if(e.length>t.maxLogicalBytes)throw new RangeError("VQF logical object payload exceeds its limit.");let n=M(e);if(!Array.isArray(n))throw new Error("Invalid VQF object payload.");if(n.length>t.maxObjects)throw new RangeError("VQF object count exceeds its limit.");return n.map(r=>{let o=qe(r,"object record"),i=o.id,s=o.kind,a=o.bytes,c=qe(o.meta,"object metadata");if(typeof i!="string"||typeof s!="string")throw new Error("Invalid VQF object identity fields.");if(!(a instanceof Uint8Array))throw new Error("Invalid VQF object bytes.");if(C.build([i],{maxEntries:1,maxBytes:t.maxTableBytes}),E("object",w({kind:s,bytes:a,meta:c}))!==i)throw new Error("VQF object identity mismatch.");let f=Object.fromEntries(Object.entries(o).filter(([d])=>!Lt.has(d)));return{id:i,kind:s,bytes:a,meta:c,extra:f}})}function Wn(e){let t=new Map;for(let n of e){if(n.kind!=="source")continue;let r=t.get(n.id);r===void 0?t.set(n.id,n.bytes):(r===null||v(r,n.bytes)!==0)&&t.set(n.id,null)}return new Map([...t].filter(n=>n[1]!==null))}function Jn(e,t){let n=Wn(e);return e.map(r=>{if(!t||r.kind!=="chunk")return;let o=r.meta.sourceObject;if(typeof o!="string")return;let i=n.get(o);if(!i)return;let s=qt(i,r.bytes);return s===void 0?void 0:{sourceId:o,offset:s,length:r.bytes.length}})}function Re(e,t){e.writeUVarint(t.length),e.writeBytes(t)}function Ie(e,t){let n=e.readUVarintNumber(Math.min(t,e.remaining));return e.readBytes(n)}function ft(e,t,n,r){let o=Zn(e,n),i=Jn(o,t);if(t&&r===void 0){let h=o.map(()=>!1),p=ft(e,!0,n,h),k=[];for(let A=0;A<o.length;A++){if(!i[A])continue;let j=k.find(V=>v(o[V[0]].bytes,o[A].bytes)===0);j?j.push(A):k.push([A])}for(let A of k){let j=[...h];for(let Z of A)j[Z]=!0;let V=ft(e,!0,n,j);V.bytes.length<p.bytes.length&&(h=j,p=V)}return p}let s=i.map((h,p)=>r?.[p]?h:void 0),a=[],c=new Map;for(let h=0;h<o.length;h++)s[h]||(c.set(h,a.length),a.push(h));let f=Fe.build(a.map(h=>o[h].bytes),{maxEntries:n.maxBlobs,maxBytes:n.maxLogicalBytes}),d=f.ordinals,l=new Map;for(let h=0;h<o.length;h++){if(o[h].kind!=="source")continue;let p=c.get(h);if(p===void 0)throw new Error("VQF source blob is missing.");let k=d[p],A=l.get(o[h].id);A===void 0?l.set(o[h].id,k):A!==k&&l.delete(o[h].id)}let u=C.build(o.map(h=>h.id),{maxEntries:n.maxDigests,maxBytes:n.maxTableBytes}),y=G.build(o.map(h=>h.kind),{maxEntries:n.maxStrings,maxBytes:n.maxTableBytes}),m=new L(n.maxPhysicalBytes);m.writeByte(Kt),m.writeByte(t?dt:0),Re(m,u.encode()),Re(m,y.encode()),m.writeUVarint(f.count);for(let h=0;h<f.count;h++)Re(m,f.blobAt(h));m.writeUVarint(o.length);let x=0,g=0;for(let h=0;h<o.length;h++){let p=o[h];m.writeUVarint(u.ordinalOf(p.id)),y.writeValue(p.kind,m);let k=s[h];if(k){let A=l.get(k.sourceId);if(A===void 0)throw new Error("VQF source span has no unambiguous source blob.");m.writeByte(1),m.writeUVarint(A),m.writeUVarint(k.offset),m.writeUVarint(k.length),x+=k.length,g++}else m.writeByte(0),m.writeUVarint(d[c.get(h)]);Re(m,w(p.meta)),Re(m,w(p.extra))}let R=m.finish();return{bytes:R,statistics:{logicalBytes:e.length,physicalBytes:R.length,objectCount:o.length,digestCount:u.count,stringCount:y.count,blobCount:f.count,duplicateBlobBytesSaved:f.duplicateBlobBytesSaved,sourceSpanBytesSaved:x,sourceSpanCount:g}}}function De(e){let t=BigInt(e);return t<24n?1:t<=0xffn?2:t<=0xffffn?3:t<=0xffffffffn?5:9}function Yt(e,t){if(e===null||typeof e=="boolean")return 1;if(typeof e=="number"||typeof e=="bigint"){let o=typeof e=="number"?BigInt(e):e;return De(o>=0n?o:-1n-o)}if(typeof e=="string"){let o=U(e,t).length;return De(o)+o}if(e instanceof Uint8Array)return De(e.length)+e.length;let n=De(Array.isArray(e)?e.length:Object.keys(e).length),r=Array.isArray(e)?e:Object.entries(e).flatMap(([o,i])=>[o,i]);for(let o of r)if(n+=Yt(o,t),n>t)throw new RangeError("VQF reconstructed object payload exceeds its limit.");return n}function _t(e,t={}){if(!(e instanceof Uint8Array))throw new Error("Expected VQF object body bytes.");let n=zn(t.limits),r=new O(e,n.maxPhysicalBytes);if(r.readByte()!==Kt)throw new Error("Unsupported VQF object codec version.");let o=r.readByte();if((o&~dt)!==0)throw new Error("Unsupported VQF object codec flags.");let i=(o&dt)!==0,s=C.decode(Ie(r,n.maxTableBytes),{maxEntries:n.maxDigests,maxBytes:n.maxTableBytes}),a=G.decode(Ie(r,n.maxTableBytes),{maxEntries:n.maxStrings,maxBytes:n.maxTableBytes}),c=r.readUVarintNumber(n.maxBlobs);if(c>r.remaining)throw new Error("Truncated VQF object blob table.");let f=[],d=0;for(let h=0;h<c;h++){let p=Ie(r,n.maxLogicalBytes-d);if(d+=p.length,h>0&&v(f[h-1],p)>=0)throw new Error("VQF object blobs are not strictly sorted.");f.push(p)}let l=r.readUVarintNumber(n.maxObjects);if(l>r.remaining)throw new Error("Truncated VQF object records.");let u=[],y=0,m=0;for(let h=0;h<l;h++){let p=s.digestAt(r.readUVarintNumber()),k=a.readValue(r),A=r.readByte(),j;if(A===0){let $=r.readUVarintNumber();if($>=f.length)throw new RangeError("Invalid VQF object blob ordinal.");j=f[$]}else if(A===1&&i){let $=r.readUVarintNumber();if($>=f.length)throw new RangeError("Invalid VQF source blob ordinal.");let pe=f[$],nt=r.readUVarintNumber(pe.length),Bt=r.readUVarintNumber(pe.length-nt);j=pe.slice(nt,nt+Bt),y+=Bt,m++}else throw new Error("Invalid VQF object byte mode.");let V=Ie(r,n.maxLogicalBytes),Z=Ie(r,n.maxLogicalBytes),H=qe(M(V),"object metadata"),W=qe(M(Z),"object extensions");if(Object.keys(W).some($=>Lt.has($)))throw new Error("VQF object extensions contain a reserved key.");let tt={...W,id:p,kind:k,bytes:j,meta:H};if(E("object",w({kind:k,bytes:j,meta:H}))!==p)throw new Error("VQF object identity mismatch.");u.push(tt)}r.assertFinished();let x=Yt(u,n.maxLogicalBytes);if(x>n.maxLogicalBytes)throw new RangeError("VQF reconstructed object payload exceeds its limit.");let g=w(u);if(g.length!==x)throw new Error("VQF object payload length calculation mismatch.");let R=ft(g,i,n);if(v(R.bytes,e)!==0)throw new Error("Non-canonical VQF object encoding.");return{logicalPayload:g,statistics:{...R.statistics,sourceSpanBytesSaved:y,sourceSpanCount:m}}}b();ne();X();de();b();function Gt(e,t){if(!Array.isArray(e))throw new Error("Expected VQF integer list.");t.writeUVarint(e.length);let n=-1;for(let r=0;r<e.length;r++){let o=e[r];if(!Number.isSafeInteger(o)||o<0)throw new RangeError("Invalid VQF integer list value.");if(r===0){if(o===Number.MAX_SAFE_INTEGER)throw new RangeError("VQF integer list first value overflows.");t.writeUVarint(o+1)}else{if(o<=n)throw new Error("VQF integer list is not strictly increasing.");t.writeUVarint(o-n)}n=o}}function Pt(e,t){let n=t.maxCount,r=t.maxValue;if(!Number.isSafeInteger(n)||n<0)throw new RangeError("Invalid VQF integer list count limit.");if(!Number.isSafeInteger(r)||r<0)throw new RangeError("Invalid VQF integer list value limit.");let o=e.readUVarintNumber(n);if(o>e.remaining)throw new Error("Truncated VQF integer list.");let i=[],s=-1;for(let a=0;a<o;a++){let c=e.readUVarintNumber();if(c<1)throw new Error("Invalid VQF integer list delta.");let f;if(a===0)f=c-1;else{if(s>Number.MAX_SAFE_INTEGER-c)throw new RangeError("VQF integer list value overflows.");f=s+c}if(f>r)throw new RangeError("VQF integer list value exceeds its limit.");i.push(f),s=f}return i}oe();var $t=1;function Hn(e={}){let t=T(e),n=e.maxLogicalBytes??512*1024*1024,r=e.maxPhysicalBytes??512*1024*1024,o=e.maxObjects??t.maxEntries,i=e.maxPostings??t.maxEntries,s=e.maxKeys??t.maxEntries,a=e.maxDigests??t.maxEntries,c=e.maxStrings??t.maxEntries;Q(n),Q(r);for(let[f,d]of Object.entries({maxObjects:o,maxPostings:i,maxKeys:s,maxDigests:a,maxStrings:c}))if(!Number.isSafeInteger(d)||d<0||d>1e6)throw new RangeError(`Invalid VQF query-index codec ${f} limit.`);return{maxLogicalBytes:n,maxPhysicalBytes:r,maxObjects:o,maxPostings:i,maxKeys:s,maxDigests:a,maxStrings:c,maxTableBytes:t.maxBytes}}function Xt(e,t){if(!e||typeof e!="object"||Array.isArray(e)||e instanceof Uint8Array)throw new Error(`Invalid VQF ${t}.`);return e}function lt(e,t){if(typeof e!="string")throw new Error(`Invalid VQF query-index ${t}.`);return C.build([e],{maxEntries:1,maxBytes:33}),e}function Ae(e,t){return v(U(e,Number.MAX_SAFE_INTEGER),U(t,Number.MAX_SAFE_INTEGER))}function en(e,t,n,r){if(!Array.isArray(e))throw new Error(`Invalid VQF ${n}.`);if(e.length>r)throw new RangeError(`VQF ${n} exceed their limit.`);let o=e.map(i=>lt(i,n));for(let i=0;i<o.length;i++){if(i>0&&Ae(o[i-1],o[i])>=0)throw new Error(`VQF ${n} are not strictly sorted.`);if(t&&!t.has(o[i]))throw new Error(`VQF ${n} reference unknown objects.`)}return o}function zt(e,t,n,r,o){let i=Xt(e,n),s=Object.keys(i).sort(Ae);if(s.length>r.maxKeys)throw new RangeError(`VQF ${n} exceed their key limit.`);let a={};for(let c of s){U(c,r.maxLogicalBytes);let f=en(i[c],t,`${n} postings`,r.maxPostings-o.value);if(o.value+=f.length,o.value>r.maxPostings)throw new RangeError("VQF query-index postings exceed their limit.");a[c]=f}return a}function $n(e,t){if(e.length>t.maxLogicalBytes)throw new RangeError("VQF logical query-index payload exceeds its limit.");let n=Xt(M(e),"query-index payload"),r=n.version;if(r!==1&&r!==1n)throw new Error("Unsupported VQF query-index version.");let o=lt(n.stateRoot,"state root"),i=en(n.objectIds,void 0,"query-index object IDs",t.maxObjects),s=new Set(i),a={value:0},c=zt(n.kindPostings,s,"kind postings",t,a),f=zt(n.fieldPostings,s,"field postings",t,a),d=lt(n.indexRoot,"index root");if(E("query-index",w({fieldPostings:f,kindPostings:c,objectIds:i,stateRoot:o,version:1}))!==d)throw new Error("VQF query-index root mismatch.");return{version:1,stateRoot:o,objectIds:i,kindPostings:c,fieldPostings:f,indexRoot:d}}function Zt(e,t){e.writeUVarint(t.length),e.writeBytes(t)}function Wt(e,t){let n=e.readUVarintNumber(Math.min(t,e.remaining));return e.readBytes(n)}function Xn(e){return[...Object.keys(e.kindPostings),...Object.keys(e.fieldPostings)]}function Jt(e,t,n,r,o){let i=Object.keys(t).sort(Ae);e.writeUVarint(i.length);let s=0;for(let a of i){r.writeValue(a,e);let c=t[a].map(f=>{let d=n.get(f);if(d===void 0)throw new Error("VQF query-index posting references an unknown object.");return d});if(s+=c.length,s>o)throw new RangeError("VQF query-index postings exceed their limit.");Gt(c,e)}return s}function Ht(e,t,n,r,o){let i=e.readUVarintNumber(r.maxKeys),s={},a;for(let c=0;c<i;c++){let f=n.readValue(e);if(a!==void 0&&Ae(a,f)>=0)throw new Error("VQF query-index posting keys are not strictly sorted.");let d=r.maxPostings-o.value,l=t.length===0?0:Math.min(d,t.length),u=Pt(e,{maxCount:l,maxValue:t.length===0?0:t.length-1});if(o.value+=u.length,o.value>r.maxPostings)throw new RangeError("VQF query-index postings exceed their limit.");s[f]=u.map(y=>{if(y>=t.length)throw new RangeError("Invalid VQF query-index object ordinal.");return t[y]}),a=f}return s}function er(e,t){let n=$n(e,t),r=C.build([...n.objectIds,n.stateRoot,n.indexRoot],{maxEntries:t.maxDigests,maxBytes:t.maxTableBytes}),o=G.build(Xn(n),{maxEntries:t.maxStrings,maxBytes:t.maxTableBytes}),i=new Map(n.objectIds.map((d,l)=>[d,l])),s=new L(t.maxPhysicalBytes);s.writeByte($t),s.writeByte(0),Zt(s,r.encode()),Zt(s,o.encode()),s.writeUVarint(n.objectIds.length);for(let d of n.objectIds)s.writeUVarint(r.ordinalOf(d));let a=Jt(s,n.kindPostings,i,o,t.maxPostings),c=Jt(s,n.fieldPostings,i,o,t.maxPostings-a);s.writeUVarint(r.ordinalOf(n.stateRoot)),s.writeUVarint(r.ordinalOf(n.indexRoot));let f=s.finish();return{bytes:f,statistics:{logicalBytes:e.length,physicalBytes:f.length,objectCount:n.objectIds.length,kindKeyCount:Object.keys(n.kindPostings).length,fieldKeyCount:Object.keys(n.fieldPostings).length,postingIdCount:a+c,digestCount:r.count,stringCount:o.count}}}function Ke(e){let t=BigInt(e);return t<24n?1:t<=0xffn?2:t<=0xffffn?3:t<=0xffffffffn?5:9}function tn(e,t){if(e===null||typeof e=="boolean")return 1;if(typeof e=="number"||typeof e=="bigint"){let o=typeof e=="number"?BigInt(e):e;return Ke(o>=0n?o:-1n-o)}if(typeof e=="string"){let o=U(e,t).length;return Ke(o)+o}if(e instanceof Uint8Array)return Ke(e.length)+e.length;let n=Ke(Array.isArray(e)?e.length:Object.keys(e).length),r=Array.isArray(e)?e:Object.entries(e).flatMap(([o,i])=>[o,i]);for(let o of r)if(n+=tn(o,t),n>t)throw new RangeError("VQF reconstructed query-index payload exceeds its limit.");return n}function nn(e,t={}){if(!(e instanceof Uint8Array))throw new Error("Expected VQF query-index body bytes.");let n=Hn(t.limits),r=new O(e,n.maxPhysicalBytes);if(r.readByte()!==$t)throw new Error("Unsupported VQF query-index codec version.");if(r.readByte()!==0)throw new Error("Unsupported VQF query-index codec flags.");let o=C.decode(Wt(r,n.maxTableBytes),{maxEntries:n.maxDigests,maxBytes:n.maxTableBytes}),i=G.decode(Wt(r,n.maxTableBytes),{maxEntries:n.maxStrings,maxBytes:n.maxTableBytes}),s=r.readUVarintNumber(n.maxObjects);if(s>r.remaining)throw new Error("Truncated VQF query-index object IDs.");let a=[];for(let h=0;h<s;h++){let p=o.digestAt(r.readUVarintNumber());if(h>0&&Ae(a[h-1],p)>=0)throw new Error("VQF query-index object IDs are not strictly sorted.");a.push(p)}let c={value:0},f=Ht(r,a,i,n,c),d=Ht(r,a,i,n,c),l=o.digestAt(r.readUVarintNumber()),u=o.digestAt(r.readUVarintNumber());if(r.assertFinished(),E("query-index",w({fieldPostings:d,kindPostings:f,objectIds:a,stateRoot:l,version:1}))!==u)throw new Error("VQF query-index root mismatch.");let m={fieldPostings:d,indexRoot:u,kindPostings:f,objectIds:a,stateRoot:l,version:1},x=tn(m,n.maxLogicalBytes);if(x>n.maxLogicalBytes)throw new RangeError("VQF logical query-index payload exceeds its limit.");let g=w(m);if(g.length!==x)throw new Error("VQF query-index payload length accounting mismatch.");let R=er(g,n);if(R.bytes.length!==e.length||R.bytes.some((h,p)=>h!==e[p]))throw new Error("Non-canonical VQF query-index body.");return{logicalPayload:g,statistics:R.statistics}}var tr=Uint8Array.of(86,81,70,49),nr=1,ut=56,Le=1,Ye=2,on=3;function rr(e){if(!/^sha256-[0-9a-f]{64}$/.test(e))throw new Error("Invalid VQF digest.");let t=new Uint8Array(32);for(let n=0;n<t.length;n++)t[n]=Number.parseInt(e.slice(7+n*2,9+n*2),16);return t}function rn(e,t){return e.length===t.length&&e.every((n,r)=>n===t[r])}function or(e){return rr(E("vqf-physical",e))}function ir(e,t){if(e===Le)return _t(t);if(e===Ye)return Dt(t);if(e===on)return nn(t);throw new Error("Unsupported VQF envelope codec kind.")}function ht(e,t){if(!(e instanceof Uint8Array))throw new Error("Expected VQF envelope bytes.");if(Q(e.length),e.length<ut)throw new Error("Truncated VQF envelope.");let n=new O(e);if(!rn(n.readBytes(4),tr))throw new Error("Invalid VQF envelope magic.");if(n.readByte()!==nr)throw new Error("Unsupported VQF envelope version.");let r=n.readByte();if(r!==t)throw new Error("VQF envelope codec kind does not match its segment.");if(n.readUint16LE()!==0)throw new Error("Unsupported VQF envelope flags.");let o=n.readUint64LE(),i=n.readUint64LE();if(o>BigInt(512*1024*1024)||i>BigInt(e.length-ut)||i!==BigInt(e.length-ut))throw new Error("Invalid VQF envelope lengths.");let s=n.readBytes(32),a=n.readBytes(Number(i));if(n.assertFinished(),!rn(s,or(a)))throw new Error("VQF physical body digest mismatch.");let c=ir(r,a);if(c.logicalPayload.length!==Number(o))throw new Error("VQF logical payload length mismatch.");return{logicalPayload:c.logicalPayload,body:a,statistics:c.statistics}}b();ne();function cn(e){let t=e.objects.map(i=>i.id).sort(yt),n={},r={};for(let i of e.objects){fn(n,i.kind,i.id),gt(r,"id",i.id,i.id),gt(r,"kind",i.kind,i.id);for(let[s,a]of Object.entries(i.meta))cr(a)&&gt(r,`meta.${s.toLowerCase()}`,a,i.id)}sn(n),sn(r);let o={fieldPostings:r,kindPostings:n,objectIds:t,stateRoot:e.stateRoot,version:1};return{...o,indexRoot:E("query-index",w(o))}}function dn(e,t){if(!t||t.version!==1||t.stateRoot!==e.stateRoot||!Array.isArray(t.objectIds)||!ln(t.indexRoot))throw new Error("Malformed V5 query index.");un(t.objectIds,"V5 query index object IDs"),an(t.kindPostings,t.objectIds,"V5 query index kind postings"),an(t.fieldPostings,t.objectIds,"V5 query index field postings");let n={fieldPostings:t.fieldPostings,kindPostings:t.kindPostings,objectIds:t.objectIds,stateRoot:t.stateRoot,version:1};if(E("query-index",w(n))!==t.indexRoot)throw new Error("V5 query index root mismatch.");if(cn(e).indexRoot!==t.indexRoot)throw new Error("V5 query index contents do not match the image.")}function mt(e,t){let n,r=o=>{if(!o){n=new Set;return}n?n=new Set(o.filter(i=>n?.has(i))):n=new Set(o)};t.kind!==null&&r(e.kindPostings[t.kind]);for(let o of t.filters)r(sr(e,o.field,o.value));return n??new Set(e.objectIds)}function sr(e,t,n){if((typeof n!="number"||!Number.isSafeInteger(n))&&typeof n!="bigint")return e.fieldPostings[_e(t,n)];let r=e.fieldPostings[_e(t,Number(n))],o=e.fieldPostings[_e(t,BigInt(n))];return!r||!o?r??o:[...new Set([...r,...o])]}function fn(e,t,n){(e[t]??=[]).push(n)}function gt(e,t,n,r){fn(e,_e(t,n),r)}function sn(e){for(let t of Object.values(e))t.sort(yt)}function _e(e,t){return`${e.length}:${e}|${ar(t)}`}function ar(e){if(e===null)return"null";if(typeof e=="string"){let t=e.toLowerCase().replace(/\s+/gu," ").trim();return`string:${t.length}:${t}`}return typeof e=="boolean"?`boolean:${e?"1":"0"}`:typeof e=="bigint"?`bigint:${e.toString()}`:typeof e=="number"&&Number.isSafeInteger(e)?`number:${e}`:`unsupported:${String(e)}`}function cr(e){return e===null||typeof e=="boolean"||typeof e=="number"&&Number.isSafeInteger(e)||typeof e=="string"||typeof e=="bigint"}function yt(e,t){let n=new TextEncoder().encode(e),r=new TextEncoder().encode(t);for(let o=0;o<Math.min(n.length,r.length);o++)if(n[o]!==r[o])return n[o]-r[o];return n.length-r.length}function ln(e){if(typeof e!="string")return!1;try{return ce(e),!0}catch{return!1}}function un(e,t){for(let n=0;n<e.length;n++)if(!ln(e[n])||n>0&&yt(e[n-1],e[n])>=0)throw new Error(`${t} are not strictly sorted.`)}function an(e,t,n){if(!e||typeof e!="object"||Array.isArray(e))throw new Error(`${n} are malformed.`);let r=new Set(t);for(let o of Object.values(e))if(un(o,n),o.some(i=>!r.has(i)))throw new Error(`${n} reference unknown objects.`)}var mn="KNLOV5\0\0",yn=5,bt=16,ue=128;var bn=1,dr="KNLOSB1\0",fr="KSEG",ke=1,xt=2,pt=3,hn=128,lr=512*1024*1024,ur=1024;function me(e){if(e.version!==1||e.default!=="allow"&&e.default!=="deny")throw new Error("Unsupported V5 policy.");let t=e.rules??[];for(let o of t){if(o.effect!=="allow"&&o.effect!=="deny"||o.action!=="query"&&o.action!=="read")throw new Error("Invalid V5 policy rule.");if(o.principal!==void 0&&(!o.principal||typeof o.principal!="string"))throw new Error("Invalid V5 policy principal.");if(o.kind!==void 0&&(!o.kind||typeof o.kind!="string"))throw new Error("Invalid V5 policy kind.")}let n=[...t].sort((o,i)=>ot(gn(o),gn(i))).map(o=>{let i={action:o.action,effect:o.effect};return o.kind!==void 0&&(i.kind=o.kind.toLowerCase()),o.principal!==void 0&&(i.principal=o.principal),i}),r=n.length>0?{default:e.default,rules:n}:{default:e.default};return E("policy",w(r))}function gn(e){return`${e.effect}\0${e.action}\0${e.principal??""}\0${e.kind?.toLowerCase()??""}`}function D(e){let t=En(e),n=wn(t);return{bytes:t.slice(),...n}}function pn(e){let t=wn(En(e));return{valid:!0,stateRoot:t.stateRoot,commitDigest:t.commitDigest,activeSuperblock:t.activeSuperblock,segments:t.segments}}function Et(e){return pn(e)}function wn(e){if(e.length<bt+ue*2)throw new Error("Invalid V5 image: truncated header.");if(_().decode(e.slice(0,8))!==mn)throw new Error("Invalid V5 image magic.");let t=new DataView(e.buffer,e.byteOffset,e.byteLength);if(t.getUint16(8,!0)!==yn||t.getUint16(12,!0)!==ue)throw new Error("Unsupported V5 image header.");let n=["A","B"].map((g,R)=>hr(e,bt+R*ue,g)).filter(g=>g!==void 0);if(!n.length)throw new Error("No valid V5 superblock.");let r=[],o=bt+ue*2,i=new Set;for(;o<e.length;){if(r.length>=ur)throw new Error("V5 image exceeds the segment limit.");if(e.length-o<48)throw new Error("Invalid V5 segment header bounds.");let g=gr(e,o);if(![ke,xt,pt].includes(g.kind)&&g.kind<hn)throw new Error(`Unknown non-optional V5 segment: ${g.kind}.`);if(g.kind<=pt&&g.schema!==1)throw new Error(`Unsupported required V5 segment schema: ${g.kind}/${g.schema}.`);if(i.has(g.kind)&&g.kind<hn)throw new Error(`Duplicate required V5 segment: ${g.kind}.`);i.add(g.kind),r.push(g),o+=g.length}if(o!==e.length)throw new Error("Invalid V5 segment alignment.");let s=r.find(g=>g.kind===pt),a=r.find(g=>g.kind===ke),c=r.find(g=>g.kind===xt);if(!s||!a||!c)throw new Error("V5 image is missing a required segment.");let f=wt(e,s),d=br(f),l=E("commit",f),u=E("state",ce(l));n.sort((g,R)=>Number(R.generation-g.generation));let y=n.find(g=>g.commitOffset===s.offset&&g.commitLength===s.length&&g.commitDigest===l&&g.stateRoot===u);if(!y)throw new Error("No V5 superblock points to a valid commit.");if(y.commitDigest!==l||y.stateRoot!==u)throw new Error("V5 commit/state root mismatch.");if(d.objectSegmentDigest!==a.digest||d.eventSegmentDigest!==c.digest)throw new Error("V5 commit segment digest mismatch.");let m=mr(wt(e,a)),x=yr(wt(e,c));if(E("object-root",w(m.map(g=>g.id)))!==d.objectRoot)throw new Error("V5 object root mismatch.");if(E("event-root",w(x.map(g=>g.id)))!==d.eventRoot)throw new Error("V5 event root mismatch.");return{stateRoot:u,commitDigest:l,commit:d,objects:m,events:x,segments:r,activeSuperblock:y.slot}}function hr(e,t,n){let r=e.slice(t,t+ue);if(r.length!==ue||_().decode(r.slice(0,8))!==dr)return;let o=new DataView(r.buffer,r.byteOffset,r.byteLength),i=o.getBigUint64(8,!0),s=Number(o.getBigUint64(16,!0)),a=Number(o.getBigUint64(24,!0));if(!Number.isSafeInteger(s)||!Number.isSafeInteger(a)||a<48||s+a>e.length)return;let c=Ee(r.slice(32,64)),f=Ee(r.slice(64,96));if(Ee(r.slice(96,128))===E("superblock",r.slice(0,96)))return{slot:n,generation:i,commitOffset:s,commitLength:a,commitDigest:c,stateRoot:f}}function gr(e,t){let n=e.slice(t,t+48);if(_().decode(n.slice(0,4))!==fr)throw new Error("Invalid V5 segment magic.");let r=new DataView(n.buffer,n.byteOffset,n.byteLength),o=r.getUint8(4),i=r.getUint8(5),s=r.getUint16(6,!0),a=Number(r.getBigUint64(8,!0));if(!Number.isSafeInteger(a)||a>lr||t+48+a>e.length)throw new Error("Invalid V5 segment length.");let c=48+a,f=e.slice(t+48,t+c),d=Ee(n.slice(16,48));if(s===0){if(d!==E("segment",f))throw new Error(`V5 segment digest mismatch: ${o}.`)}else{if(s!==bn||![ke,xt].includes(o)||i!==1)throw new Error(`Unsupported V5 segment encoding: ${o}/${s}.`);let u=ht(f,o===ke?Le:Ye).logicalPayload;if(d!==E("segment",u))throw new Error(`V5 segment logical digest mismatch: ${o}.`)}return{kind:o,schema:i,flags:s,offset:t,length:c,payloadLength:a,digest:d}}function wt(e,t){let n=e.slice(t.offset+48,t.offset+t.length);if(t.flags===0)return n;let r=t.kind===ke?Le:Ye;return ht(n,r).logicalPayload}function mr(e){let t=xe(e);if(!Array.isArray(t))throw new Error("Invalid V5 object segment.");return t.map(n=>{let r=he(n),o=ge(r.id),i=ge(r.kind),s=pr(r.bytes),a=he(r.meta);if(E("object",w({kind:i,bytes:s,meta:a}))!==o)throw new Error("V5 object identity mismatch.");return{id:o,kind:i,bytes:s,meta:a}})}function yr(e){let t=xe(e);if(!Array.isArray(t))throw new Error("Invalid V5 event segment.");return t.map(n=>{let r=he(n),o=F(r.id),i={version:Ge(r.version),transactionId:F(r.transactionId),parents:xn(r.parents),actor:ge(r.actor),actorCounter:Ge(r.actorCounter),kind:ge(r.kind),target:F(r.target),payload:F(r.payload),provenance:he(r.provenance)};if(i.version!==1||i.actor.length===0||i.actorCounter<1||E("event",w({...i}))!==o)throw new Error("V5 event identity mismatch.");return{...i,version:1,id:o}})}function br(e){let t=he(xe(e)),n={version:Ge(t.version),parents:xn(t.parents),transactionRoot:F(t.transactionRoot),objectRoot:F(t.objectRoot),eventRoot:F(t.eventRoot),views:wr(t.views),schemaRoot:F(t.schemaRoot),policyRoot:F(t.policyRoot),runtimeContract:F(t.runtimeContract),sequence:Ge(t.sequence),actor:ge(t.actor),objectSegmentDigest:F(t.objectSegmentDigest),eventSegmentDigest:F(t.eventSegmentDigest)};if(n.version!==1||n.sequence<1||n.actor.length===0||new Set(n.parents).size!==n.parents.length)throw new Error("Malformed V5 commit.");return{...n,version:1}}function he(e){if(!e||typeof e!="object"||Array.isArray(e)||e instanceof Uint8Array)throw new Error("Expected V5 CBOR map.");return e}function ge(e){if(typeof e!="string")throw new Error("Expected V5 text value.");return e}function Ge(e){if(typeof e!="number"&&typeof e!="bigint")throw new Error("Expected V5 integer value.");let t=Number(e);if(!Number.isSafeInteger(t))throw new Error("V5 integer exceeds safe range.");return t}function pr(e){if(!(e instanceof Uint8Array))throw new Error("Expected V5 byte string.");return e}function F(e){let t=ge(e);return ce(t),t}function xn(e){if(!Array.isArray(e))throw new Error("Expected V5 digest array.");return e.map(t=>F(t))}function wr(e){let t=he(e??null);return Object.fromEntries(Object.entries(t).map(([n,r])=>[n,F(r)]))}function En(e){return e instanceof Uint8Array?e:new Uint8Array(e)}b();se();b();function Vn(e,t){dn(xr(e),t)}function xr(e){return Er(e)?e:D(e)}function Er(e){return typeof e=="object"&&e!==null&&"stateRoot"in e&&"objects"in e}var Vr=100,Rn=1e3;function Rr(e){if(typeof e!="string"||!e.trim())throw new Error("V5 EQL query must be a non-empty string.");let t=Ar(e),n=0;kr(t,n++,"FROM");let r=t[n++];if(!r||r.type!=="word")throw new Error("V5 EQL FROM requires an object kind or *.");let o=r.value==="*"?null:z(r.value);if(o!==null&&!o)throw new Error("V5 EQL object kind cannot be empty.");let i=[],s=[];for(;P(t[n],"JOIN");){n++;let d=t[n++];if(!d||d.type!=="word")throw new Error("V5 EQL JOIN requires an object kind or *.");let l=d.value==="*"?null:z(d.value);if(l!==null&&!l)throw new Error("V5 EQL JOIN object kind cannot be empty.");if(!P(t[n],"ON"))throw new Error("V5 EQL JOIN requires ON.");n++;let u=t[n++];if(!u||u.type!=="word"||!Pe(u.value))throw new Error(`Unsupported V5 EQL join field: ${u?.value??""}.`);let y=t[n++];if(!y||y.type!=="equals")throw new Error("V5 EQL JOIN currently supports only equality (=).");let m=t[n++];if(!m||m.type!=="word"||!Pe(m.value))throw new Error(`Unsupported V5 EQL join field: ${m?.value??""}.`);if(s.push({kind:l,leftField:ze(u.value),rightField:ze(m.value)}),s.length>4)throw new Error("V5 EQL JOIN is limited to 4 clauses.")}if(P(t[n],"WHERE"))for(n++;;){let d=t[n++];if(!d||d.type!=="word"||!Pe(d.value))throw new Error(`Unsupported V5 EQL field: ${d?.value??""}.`);let l=t[n++];if(!l||l.type!=="equals")throw new Error("V5 EQL WHERE currently supports only equality (=).");if(i.push({field:ze(d.value),op:"=",value:vr(t[n++])}),P(t[n],"AND")){n++;continue}break}let a=null;if(P(t[n],"SEARCH")){n++;let d=t[n++];if(!d||d.type!=="string")throw new Error("V5 EQL SEARCH requires a quoted string.");if(a=z(d.value),!a)throw new Error("V5 EQL SEARCH cannot be empty.")}let c;if(P(t[n],"ORDER")){if(n++,!P(t[n],"BY"))throw new Error("V5 EQL ORDER requires BY.");n++;let d=t[n++];if(!d||d.type!=="word"||!Pe(d.value))throw new Error(`Unsupported V5 EQL order field: ${d?.value??""}.`);let l="asc";(P(t[n],"ASC")||P(t[n],"DESC"))&&(l=t[n++].value.toLowerCase()),c={field:ze(d.value),direction:l}}let f=Vr;if(P(t[n],"LIMIT")){n++;let d=t[n++];if(!d||d.type!=="word"||!/^\d+$/.test(d.value))throw new Error("V5 EQL LIMIT requires a positive integer.");if(f=Number(d.value),!Number.isSafeInteger(f)||f<1||f>Rn)throw new Error(`V5 EQL LIMIT must be between 1 and ${Rn}.`)}if(n!==t.length)throw new Error(`Unexpected V5 EQL token: ${t[n]?.value??""}.`);return i.sort((d,l)=>ye(d.field,l.field)||ye(We(d.value),We(l.value))),{version:1,source:"knowledge-image-v5",kind:o,filters:i,search:a,limit:f,...c?{orderBy:c}:{},...s.length?{joins:s}:{}}}function Ir(e,t,n){let r=vn(e)?D(e.bytes):D(e),o=typeof t=="string"?Rr(t):t;Nr(o),n&&Vn(r,n);let i=n?mt(n,o):void 0,s=E("query-plan",w(o)),a=o.textQuery?.rank==="relevance",f=r.objects.filter(u=>i===void 0||i.has(u.id)).filter(u=>jr(u,o)).map(u=>({object:u,joinedObjectIds:Tr(r.objects,u,o.joins??[]),score:a&&o.textQuery?Qr(u,o.textQuery.terms):void 0})).filter(u=>u.joinedObjectIds!==void 0).sort((u,y)=>Sr(u,y,o)).slice(0,o.limit).map(({object:u,joinedObjectIds:y})=>(y??[]).length?{objectId:u.id,kind:u.kind,joinedObjectIds:y??[]}:{objectId:u.id,kind:u.kind}),d={stateRoot:r.stateRoot,planRoot:s,objectIds:f.map(u=>u.objectId)};o.joins?.length&&(d.joinedObjectIds=f.map(u=>u.joinedObjectIds??[]));let l=E("query-result",w({...d}));return{version:1,stateRoot:r.stateRoot,plan:o,planRoot:s,hits:f,resultRoot:l}}function He(e,t){let n=vn(e)?D(e.bytes):D(e);if(!t||t.version!==1||t.stateRoot!==n.stateRoot)throw new Error("V5 query result state root mismatch.");let r=Ir(n,t.plan),o=c=>c.map(f=>{let d={};for(let[l,u]of Object.entries(f))u!==void 0&&(d[l]=u);return d}),i=w(o(r.hits)),s=w(o(t.hits)),a=i.length===s.length&&i.every((c,f)=>c===s[f]);if(r.planRoot!==t.planRoot||r.resultRoot!==t.resultRoot||!a)throw new Error("V5 query result root mismatch.")}function Ar(e){let t=[],n=0;for(;n<e.length;){for(;/\s/u.test(e[n]??"");)n++;if(n>=e.length)break;if(e[n]==="="){t.push({type:"equals",value:"="}),n++;continue}if(e[n]==='"'){n++;let i="",s=!1;for(;n<e.length;){let a=e[n++];if(a==='"'){s=!0;break}if(a==="\\"){let c=e[n++];if(c!=='"'&&c!=="\\")throw new Error("V5 EQL only supports escaped quotes and backslashes.");i+=c}else i+=a}if(!s)throw new Error("Unterminated V5 EQL string literal.");t.push({type:"string",value:i});continue}let r=n;for(;n<e.length&&!/\s/u.test(e[n]??"")&&e[n]!=="=";)n++;let o=e.slice(r,n);if(!/^[A-Za-z0-9_.*-]+$/u.test(o))throw new Error(`Invalid V5 EQL token: ${o}.`);t.push({type:"word",value:o})}return t}function kr(e,t,n){if(!P(e[t],n))throw new Error(`V5 EQL query must start with ${n}.`)}function P(e,t){return e?.type==="word"&&e.value.toUpperCase()===t}function vr(e){if(!e)throw new Error("V5 EQL WHERE requires a literal.");if(e.type==="string")return z(e.value);if(e.type!=="word")throw new Error("V5 EQL WHERE requires a scalar literal.");if(e.value==="true")return!0;if(e.value==="false")return!1;if(e.value==="null")return null;if(/^-?\d+$/u.test(e.value)){let t=Number(e.value);if(Number.isSafeInteger(t))return t}throw new Error(`Invalid V5 EQL literal: ${e.value}.`)}function Pe(e){return e.toLowerCase()==="id"||e.toLowerCase()==="kind"||/^meta\.[A-Za-z0-9_-]+$/u.test(e)}function ze(e){let t=e.toLowerCase();return t==="id"||t==="kind"?t:`meta.${t.slice(5)}`}function z(e){return e.toLowerCase().replace(/\s+/gu," ").trim()}function We(e){return e===null?"null:":`${typeof e}:${String(e)}`}function ye(e,t){let n=K().encode(e),r=K().encode(t);for(let o=0;o<Math.min(n.length,r.length);o++)if(n[o]!==r[o])return n[o]-r[o];return n.length-r.length}function Nr(e){if(!e||e.version!==1||e.source!=="knowledge-image-v5")throw new Error("Malformed V5 query plan.");if(e.textQuery===void 0)return;if(e.search!==null)throw new Error("V5 query plan cannot set search and textQuery together.");let t=e.textQuery;if(!t||t.mode!=="all"&&t.mode!=="any"&&t.mode!=="partial"||t.rank!=="id"&&t.rank!=="relevance"||!Array.isArray(t.terms))throw new Error("Malformed V5 text query.");for(let n of t.terms)if(!n||typeof n.text!="string"||n.text.length===0||typeof n.phrase!="boolean")throw new Error("Malformed V5 text query term.")}function jr(e,t){if(t.kind!==null&&e.kind!==t.kind)return!1;for(let n of t.filters){let r=n.field==="id"?e.id:n.field==="kind"?e.kind:e.meta[n.field.slice(5)];if(!be(r)||!kn(r,n.value))return!1}if(t.textQuery)return Br(e,t.textQuery);if(t.search!==null){let n=z(_().decode(e.bytes));if(!t.search.split(" ").every(r=>n.includes(r)))return!1}return!0}function Br(e,t){if(t.terms.length===0)return!1;let n=Ze(An(e),t.terms).matched;return t.mode==="all"?n===t.terms.length:n>0}function Qr(e,t){let n=An(e),r=n.split(/\r?\n/u),o=`${Or(e).toLowerCase()}
+${r[0]??""}`;return{matched:Ze(n,t).matched,title:Ze(o,t).occurrences,body:Ze(r.slice(1).join(`
+`),t).occurrences}}function Sr(e,t,n){if(n.orderBy){let r=Je(e.object,n.orderBy.field),o=Je(t.object,n.orderBy.field),i=Ur(r,o);if(i!==0)return n.orderBy.direction==="desc"&&be(r)&&be(o)?-i:i}if(n.textQuery?.rank==="relevance"&&e.score&&t.score){let r=t.score.matched-e.score.matched;if(r!==0)return r;let o=t.score.title-e.score.title;if(o!==0)return o;let i=t.score.body-e.score.body;if(i!==0)return i}return ye(e.object.id,t.object.id)}function An(e){return _().decode(e.bytes).toLowerCase()}function Or(e){let t=e.meta.path;if(typeof t!="string")return"";let n=t.split(/[\\/]/u).filter(r=>r.length>0);return n[n.length-1]??""}function Ze(e,t){let n=0,r=0;for(let o of t){let i=Mr(e,o.text);i>0&&(n+=1),r+=i}return{matched:n,occurrences:r}}function Mr(e,t){let n=z(t),r=z(e);if(!n)return 0;let o=0,i=0;for(;i<=r.length-n.length;){let s=r.indexOf(n,i);if(s<0)break;let a=s===0?"":r[s-1]??"",c=s+n.length,f=c>=r.length?"":r[c]??"";!In(a)&&!In(f)&&(o+=1),i=s+1}return o}function In(e){return e!==""&&/\p{L}/u.test(e)}function Tr(e,t,n){if(!n.length)return[];let r=[];for(let o of n){let i=Je(t,o.leftField),s=typeof i=="string"?z(i):i,a=e.filter(c=>(o.kind===null||c.kind===o.kind)&&be(s)&&kn(Je(c,o.rightField),s)).map(c=>c.id).sort(ye);if(!a.length)return;r.push(...a)}return[...new Set(r)].sort(ye)}function Je(e,t){return t==="id"?e.id:t==="kind"?e.kind:e.meta[t.slice(5)]}function Ur(e,t){let n=!be(e),r=!be(t);if(n||r)return n===r?0:n?1:-1;if(e===t)return 0;if(typeof e=="number"&&typeof t=="number")return e<t?-1:1;if((typeof e=="number"||typeof e=="bigint")&&(typeof t=="number"||typeof t=="bigint")){let o=typeof e=="bigint"?e:BigInt(e),i=typeof t=="bigint"?t:BigInt(t);return o<i?-1:1}return typeof e=="string"&&typeof t=="string"?ye(z(e),z(t)):typeof e=="boolean"&&typeof t=="boolean"?e?1:-1:We(e).localeCompare(We(t))}function be(e){return e===null||typeof e=="boolean"||typeof e=="number"||typeof e=="string"||typeof e=="bigint"}function kn(e,t){return typeof e=="bigint"&&typeof t=="number"?Number.isSafeInteger(t)&&e===BigInt(t):typeof e=="string"&&typeof t=="string"?z(e)===t:e===t||typeof e=="number"&&typeof t=="number"&&Object.is(e,t)}function vn(e){return typeof e=="object"&&e!==null&&"stateRoot"in e&&"objects"in e}b();function Nn(e,t,n,r,o="query"){let i=Fr(e)?e:D(e);if(!r||typeof r!="string")throw new Error("V5 authorization principal must be non-empty.");if(o!=="query"&&o!=="read")throw new Error("Unsupported V5 authorization action.");He(i,t);let s=me(n);if(s!==i.commit.policyRoot)throw new Error("V5 policy root does not match the committed image.");let a=[],c=[];for(let l of t.hits)Cr(l,n,r,o)?a.push(l):c.push(l);let f=c.length===0?"allow":a.length===0?"deny":"partial",d=E("authorization",w({action:o,allowedObjectIds:a.map(l=>l.objectId),decision:f,deniedObjectIds:c.map(l=>l.objectId),planRoot:t.planRoot,policyRoot:s,principal:r,stateRoot:i.stateRoot}));return{version:1,stateRoot:i.stateRoot,policyRoot:s,planRoot:t.planRoot,principal:r,action:o,decision:f,allowedHits:a,deniedHits:c,authorizationRoot:d}}function Cr(e,t,n,r){let o=(t.rules??[]).filter(i=>i.action===r&&(i.principal===void 0||i.principal===n)&&(i.kind===void 0||i.kind.toLowerCase()===e.kind));return o.some(i=>i.effect==="deny")?!1:o.some(i=>i.effect==="allow")?!0:t.default==="allow"}function Fr(e){return typeof e=="object"&&e!==null&&"stateRoot"in e&&"objects"in e}b();ne();Be();se();var et="knolo-receipt-bundle-v1",ve="openclaw-knolo-query-v1",At="knolo-mcp-evidence-receipt-v1",Dr="openclaw-query-receipt",$e=/^[a-f0-9]{64}$/,Vt=/^sha256-[a-f0-9]{64}$/,qr=/^qr_[a-f0-9]{24}$/,Kr=/^er_[a-f0-9]{24}$/,Lr=/^[a-z0-9-]+\/[a-z0-9-]+@[^@\s]+$/,Yr=new Set(["all","any","partial","none"]),_r=new Set(["knolo_kar_evaluate","knolo_kar_verify","knolo_cortex_verify","knolo_kite_evaluate","knolo_kite_verify"]),Gr=["version","receiptId","recordDigest","createdAt","imageId","byteSha256","stateRoot","caller","query","match","hitCount","durationMs","queryResult","authorization","returned"],Pr=["version","receiptId","recordDigest","createdAt","imageId","byteSha256","stateRoot","caller","tool","graphSha256","outcome"];function Ne(e,t){let n=Wr(e),r=ro(t),o=re(r);if(o!==n.pack.byteSha256||o!==n.receiptByteSha256)throw new Error("Receipt bundle pack byte digest mismatch.");Et(r);let i=D(r);if(i.stateRoot!==n.pack.stateRoot||i.stateRoot!==n.receiptStateRoot)throw new Error("Receipt bundle state root mismatch.");if(me(n.policy)!==i.commit.policyRoot)throw new Error("Receipt bundle policy root mismatch.");return n.type===ve?zr(n,i):Zr(n,i)}function zr(e,t){let n=e.receipt;if(Xe(n,["query","queryResult","authorization","returned"],"Query receipt"),e.redactedCaller)Qn(n,["caller","recordDigest"],"Redacted query receipt"),ie(n,Gr,"Redacted query receipt");else{Xe(n,["caller","recordDigest"],"Query receipt");let a=N(n,"recordDigest","Query receipt");if(!Vt.test(a)||a!==eo(n))throw new Error("Receipt bundle record digest mismatch.");Bn(n.caller)}if(!N(n,"query","Query receipt"))throw new Error("Query receipt is missing the query text.");let o=n.queryResult,i=n.authorization;try{He(t,o)}catch(a){throw new Error(`Receipt bundle query result mismatch: ${It(a)}`)}let s;try{s=Nn(t,o,e.policy,e.principal,"query")}catch(a){throw new Error(`Receipt bundle authorization mismatch: ${It(a)}`)}if(JSON.stringify(s)!==JSON.stringify(i))throw new Error("Receipt bundle authorization mismatch.");return Hr(n,t,s,o),{ok:!0,version:et,type:ve,receiptId:N(n,"receiptId","Query receipt"),byteSha256:e.pack.byteSha256,stateRoot:t.stateRoot,principal:e.principal,redactedCaller:e.redactedCaller,integrity:"record-and-replay",decision:s.decision}}function Zr(e,t){let n=e.receipt;if(Xe(n,["tool","graphSha256","outcome"],"Evidence receipt"),e.redactedCaller)Qn(n,["caller","recordDigest"],"Redacted evidence receipt"),ie(n,Pr,"Redacted evidence receipt"),ie(ee(n.outcome,"Evidence outcome"),["status","ok","code","roots"],"Redacted evidence outcome");else{Xe(n,["caller","recordDigest"],"Evidence receipt");let o=N(n,"recordDigest","Evidence receipt");if(!$e.test(o)||o!==to(n))throw new Error("Receipt bundle record digest mismatch.");Bn(n.caller)}let r=N(n,"tool","Evidence receipt");if(!_r.has(r))throw new Error("Evidence receipt tool is not a Knolo evidence tool.");if(!(n.graphSha256===null||typeof n.graphSha256=="string"&&$e.test(n.graphSha256)))throw new Error("Evidence receipt graph digest is invalid.");return no(n.outcome),{ok:!0,version:et,type:At,receiptId:N(n,"receiptId","Evidence receipt"),byteSha256:e.pack.byteSha256,stateRoot:t.stateRoot,principal:e.principal,redactedCaller:e.redactedCaller,integrity:"record-and-pins",tool:r,toolReplayed:!1}}function Wr(e){let t=ee(e,"Receipt bundle");if(ie(t,["version","type","pack","principal","policy","redacted","receipt"],"Receipt bundle"),t.version!==et)throw new Error("Unsupported receipt bundle.");if(t.type!==ve&&t.type!==At)throw new Error("Unsupported receipt bundle type.");let n=ee(t.pack,"Receipt bundle pack");ie(n,["byteSha256","stateRoot","reference"],"Receipt bundle pack");let r=N(n,"byteSha256","Receipt bundle pack"),o=N(n,"stateRoot","Receipt bundle pack");if(!$e.test(r)||!Vt.test(o))throw new Error("Receipt bundle pack pin is invalid.");if(n.reference!==void 0){let g=N(n,"reference","Receipt bundle pack");if(!Lr.test(g))throw new Error("Receipt bundle pack reference is invalid.")}let i=N(t,"principal","Receipt bundle");if(!i)throw new Error("Receipt bundle principal is empty.");let s=t.policy;try{me(s)}catch(g){throw new Error(`Receipt bundle policy is invalid: ${It(g)}`)}let a=Jr(t.redacted),c=ee(t.receipt,"Receipt");if(N(c,"version","Receipt")!==t.type)throw new Error("Receipt version does not match the bundle type.");let d=N(c,"receiptId","Receipt");if(!(t.type===ve?qr:Kr).test(d))throw new Error("Receipt id is invalid.");if(!N(c,"createdAt","Receipt"))throw new Error("Receipt createdAt is empty.");if(!N(c,"imageId","Receipt"))throw new Error("Receipt imageId is empty.");let m=N(c,"byteSha256","Receipt"),x=N(c,"stateRoot","Receipt");if(!$e.test(m)||!Vt.test(x))throw new Error("Receipt image pin is invalid.");if(c.match!==void 0&&(typeof c.match!="string"||!Yr.has(c.match)))throw new Error("Query receipt match is invalid.");return{type:t.type,pack:n,principal:i,policy:s,redactedCaller:a,receipt:c,receiptByteSha256:m,receiptStateRoot:x}}function Jr(e){if(e===null)return!1;let t=ee(e,"Receipt bundle redaction");if(ie(t,["caller"],"Receipt bundle redaction"),t.caller!==!0)throw new Error("Receipt bundle redaction must name the caller.");return!0}function Hr(e,t,n,r){if($r(e,r),Xr(e,r,n.allowedHits.length),e.hitCount!==void 0&&(!Number.isSafeInteger(e.hitCount)||e.hitCount<0||e.hitCount!==n.allowedHits.length))throw new Error("Receipt bundle hit count mismatch.");if(e.durationMs!==void 0&&(!Number.isSafeInteger(e.durationMs)||e.durationMs<0))throw new Error("Receipt bundle duration is invalid.");if(!Array.isArray(e.returned))throw new Error("Query receipt returned entries are invalid.");for(let o of e.returned){let i=ee(o,"Query receipt span");ie(i,["objectId","start","end"],"Query receipt span");let s=N(i,"objectId","Query receipt span"),a=i.start,c=i.end;if(!n.allowedHits.some(d=>d.objectId===s)||!Number.isSafeInteger(a)||!Number.isSafeInteger(c))throw new Error("Receipt bundle returned an unauthorized object.");let f=t.objects.find(d=>d.id===s);if(!f||a<0||c<a||c>f.bytes.length)throw new Error("Receipt bundle evidence range is invalid.")}}function $r(e,t){let n=e.query,r=t.plan.textQuery?.terms;if(typeof n!="string"||r===void 0)return;let o=jn(n),i=jn(n.replace(/\\(["\\])/g,"$1"));for(let s of r)if(!o.includes(s.text)&&!i.includes(s.text))throw new Error("Receipt bundle query text does not match its plan.")}function jn(e){return e.toLowerCase().replace(/\s+/gu," ")}function Xr(e,t,n){if(e.match===void 0)return;let r=t.plan.textQuery;if(r){let i=t.hits.length===0||r.terms.length===0;if(e.match!==(i?"none":r.mode))throw new Error("Receipt bundle match does not agree with its result.");return}let o=typeof e.hitCount=="number"?e.hitCount:n;if(e.match==="none"!=(o===0))throw new Error("Receipt bundle match does not agree with its result.")}function eo(e){let t={...e};return delete t.recordDigest,E(Dr,w(t))}function to(e){let t={...e};return delete t.recordDigest,re(K().encode(JSON.stringify(Rt(t))))}function Rt(e){if(Array.isArray(e))return e.map(Rt);if(e&&typeof e=="object"){let t=e,n={};for(let r of Object.keys(t).sort())t[r]!==void 0&&(n[r]=Rt(t[r]));return n}return e}function Bn(e){let t=ee(e,"Receipt caller");if(!N(t,"agentId","Receipt caller"))throw new Error("Receipt caller agentId is empty.");for(let r of["runId","sessionId"])if(t[r]!==void 0&&typeof t[r]!="string")throw new Error(`Receipt caller ${r} is invalid.`)}function no(e){let t=ee(e,"Evidence outcome");if(t.status!==void 0&&typeof t.status!="string")throw new Error("Evidence outcome status is invalid.");if(t.ok!==void 0&&typeof t.ok!="boolean")throw new Error("Evidence outcome ok is invalid.");if(t.code!==void 0&&typeof t.code!="string")throw new Error("Evidence outcome code is invalid.");if(t.roots!==void 0){let n=ee(t.roots,"Evidence outcome roots");for(let r of Object.values(n))if(typeof r!="string")throw new Error("Evidence outcome roots are invalid.")}}function Xe(e,t,n){for(let r of t)if(e[r]===void 0)throw new Error(`${n} is missing ${r}.`)}function Qn(e,t,n){for(let r of t)if(r in e)throw new Error(`${n} still contains ${r}.`)}function ie(e,t,n){for(let r of Object.keys(e))if(!t.includes(r))throw new Error(`${n} has unknown field ${r}.`)}function ee(e,t){if(!e||typeof e!="object"||Array.isArray(e))throw new Error(`${t} must be an object.`);return e}function N(e,t,n){if(typeof e[t]!="string")throw new Error(`${n} ${t} must be a string.`);return e[t]}function ro(e){return e instanceof Uint8Array?e:new Uint8Array(e)}function It(e){return e instanceof Error?e.message:String(e)}b();var oo=new TextDecoder("utf-8",{fatal:!0});function q(e,t){if(!e)throw new Error(t)}function kt(e,t){if(Object.is(e,t))return!0;if(!e||!t||typeof e!="object"||typeof t!="object"||Array.isArray(e)!==Array.isArray(t))return!1;let n=Object.keys(t);return n.length===Object.keys(e).length&&n.every(r=>Object.hasOwn(e,r)&&kt(e[r],t[r]))}function io(e,t){return{version:1,source:"knowledge-image-v5",kind:"chunk",filters:[],search:null,limit:2,textQuery:{mode:t==="partial"?"partial":"all",terms:e.split(" ").map(n=>({text:n,phrase:!1})),rank:"relevance"}}}function so(e,t,n,r,o){let{position:i,receiptId:s,receiptJson:a}=e,c=JSON.parse(a),f=Ne(c,n);q(f.ok&&f.redactedCaller&&f.integrity==="record-and-replay"&&f.decision==="allow"&&f.principal===o.principal,"Expected authorized query replay"),q(f.byteSha256===o.sha256&&f.stateRoot===o.stateRoot,"Wrong image pin"),q(f.receiptId===s,"Receipt ID mismatch");let d=c.receipt;q(d.imageId===o.id,"Wrong mount"),q(d.query===t,"Wrong query at position "+i),q(kt(d.queryResult.plan,io(t,d.match)),"Wrong search plan at position "+i);let{allowedHits:l,deniedHits:u}=d.authorization;q(u.length===0&&d.hitCount===l.length&&Array.isArray(d.returned)&&d.returned.length===l.length,"Hit count mismatch");let y=l.map((x,g)=>{let R=r.objects.find(h=>h.kind==="chunk"&&h.id===x.objectId);return q(x.kind==="chunk"&&R&&kt(d.returned[g],{objectId:R.id,start:0,end:R.bytes.length}),"Incomplete source at position "+i),R});if(d.match==="none"&&!y.length)return{status:"no-match"};if(d.match==="partial"&&y.length)return{status:"partial"};if(d.match==="all"&&y.length>1)return{status:"ambiguous"};q(d.match==="all"&&y.length===1,"Inconsistent match");let[m]=y;return{status:"quoted",objectId:m.id,text:oo.decode(m.bytes)}}function Sn(e,t,n,r){q(Array.isArray(e)&&e.length>0,"Expected at least one request"),q(Array.isArray(t)&&t.length===e.length,"Incomplete batch");let o=D(n),i=Array(e.length);for(let s of t){let{position:a,receiptId:c}=s;q(Number.isSafeInteger(a)&&a>=0&&a<e.length,"Invalid position"),q(!Object.hasOwn(i,a),"Repeated position");let[f,d]=e[a];q(typeof f=="string"&&typeof d=="string"&&d.length,"Expected a text label and a query"),i[a]={position:a,label:f,query:d,receiptId:c,...so(s,d,n,o,r)}}return i}var{image:ao,pin:Nt,rows:jt,evidence:On}=I,Mn=Uint8Array.from(atob(ao),e=>e.charCodeAt(0)),S=e=>document.getElementById(e),Tn=e=>e.replace(/\b\w/g,t=>t.toUpperCase());function B(e,t,n){let r=document.createElement(e);return t&&(r.textContent=t),n&&(r.className=n),r}function vt(e,t){S("evidence").append(B("dt",e),B("dd",t))}function co(e,t){e.forEach(({position:n,receiptId:r,receiptJson:o})=>{let i=JSON.parse(o).receipt.query;vt("Position "+n+" \xB7 "+jt[n][1],"Received \u201C"+i+`\u201D
+`+r)}),vt("Image SHA-256",Nt.sha256),vt("State root",Nt.stateRoot),jt.forEach(([n,r],o)=>{let i=t?.[o];if(n!=="041"){let d=B("div","","item"),l=i?.status.replace("-"," ")??"Withheld";d.append(B("b",n),Tn(r),B("span",l,"stamp")),S("other").append(d);return}let s=B("article","","ticket"),a=B("div","","tag"),c=B("div");c.append(B("strong","Bib \xB7 Request "+(o+1)),B("h2",Tn(r))),a.append(B("span",n,"number"),c);let f=B("div","","body");if(i?.status==="quoted")f.append(B("span","Matched receipt","stamp"),B("blockquote",i.text.trim().split(`
+`).at(-1)));else if(i)f.append(B("span",i.status,"stamp"));else{let d=e.find(u=>u.position===o),l=JSON.parse(d.receiptJson).receipt.query;f.append(B("span","Wrong assignment","stamp"),B("p","Received the "+l+" receipt. Pickup instructions withheld.","failure"))}s.append(a,f),S("tickets").append(s)})}var je=!1;function Un(){for(let r of["tickets","other","evidence"])S(r).replaceChildren();let e=On.map(r=>({...r})).reverse();if(je)for(let r of e)r.position<2&&(r.position=1-r.position);let t=0,n;try{for(let r of e){if(!Ne(JSON.parse(r.receiptJson),Mn).ok)throw new Error("Receipt check failed");t++}try{n=Sn(jt,e,Mn,Nt)}catch(r){if(!je||!/^Wrong query at position [01]$/.test(r.message))throw r}co(e,n),document.body.classList.toggle("bad",!n),S("verified").textContent=t+" of "+On.length+" receipts verified locally",S("verdict").textContent=n?"Batch accepted":"Batch rejected",S("reason").textContent=n?n.filter(r=>r.status==="quoted").length+" exact quotes. Each reply follows its original request.":"The 041 receipts belong to different requests. All five rows are withheld.",S("swap").textContent=je?"Restore assignments":"Swap assignments",S("swap").disabled=!1}catch{for(let r of["tickets","other","evidence"])S(r).replaceChildren();document.body.classList.add("bad"),S("verified").className="error",S("verified").textContent="Evidence check failed",S("verdict").textContent="Batch rejected",S("reason").textContent="No instructions released. Check the original files and the image pin.",S("swap").disabled=!0}}S("swap").onclick=()=>{je=!je,Un()};Un();})();
+</script>
+</html>

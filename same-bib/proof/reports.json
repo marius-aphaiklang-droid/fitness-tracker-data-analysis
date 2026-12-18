@@ -1,0 +1,127 @@
+[
+  {
+    "file": "proof/row-0.json",
+    "query": "junior relay",
+    "status": "quoted",
+    "verify": {
+      "ok": true,
+      "version": "knolo-receipt-bundle-v1",
+      "type": "openclaw-knolo-query-v1",
+      "receiptId": "qr_8e625789237a4bbdb27137b1",
+      "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "principal": "box:reader",
+      "redactedCaller": true,
+      "integrity": "record-and-replay",
+      "decision": "allow"
+    },
+    "cite": {
+      "version": "knolo-verified-answer-v1",
+      "bundleSha256": "sha256-3df0235b7793853d4e61e48c0016c05d26708afa9d351a117fb0d51e5a30523e",
+      "pack": {
+        "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+        "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7"
+      }
+    }
+  },
+  {
+    "file": "proof/row-1.json",
+    "query": "city marathon",
+    "status": "quoted",
+    "verify": {
+      "ok": true,
+      "version": "knolo-receipt-bundle-v1",
+      "type": "openclaw-knolo-query-v1",
+      "receiptId": "qr_f7513ead56354efb94b9e211",
+      "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "principal": "box:reader",
+      "redactedCaller": true,
+      "integrity": "record-and-replay",
+      "decision": "allow"
+    },
+    "cite": {
+      "version": "knolo-verified-answer-v1",
+      "bundleSha256": "sha256-96c557aeefbb219e7a347a3127916b9951a1bab76bfc8ee3187e1c78bc9221c2",
+      "pack": {
+        "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+        "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7"
+      }
+    }
+  },
+  {
+    "file": "proof/row-2.json",
+    "query": "shuttle parking",
+    "status": "no-match",
+    "verify": {
+      "ok": true,
+      "version": "knolo-receipt-bundle-v1",
+      "type": "openclaw-knolo-query-v1",
+      "receiptId": "qr_fc0784e49e7842d28a2b578e",
+      "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "principal": "box:reader",
+      "redactedCaller": true,
+      "integrity": "record-and-replay",
+      "decision": "allow"
+    },
+    "cite": {
+      "version": "knolo-verified-answer-v1",
+      "bundleSha256": "sha256-0540a20a1815001f4fc76b9e4de0561d3aceb75aee69e7a5fb81d7f0b5243b8d",
+      "pack": {
+        "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+        "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7"
+      }
+    }
+  },
+  {
+    "file": "proof/row-3.json",
+    "query": "relay lockers",
+    "status": "partial",
+    "verify": {
+      "ok": true,
+      "version": "knolo-receipt-bundle-v1",
+      "type": "openclaw-knolo-query-v1",
+      "receiptId": "qr_f7fb401f53f74c2cb66e7ab1",
+      "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "principal": "box:reader",
+      "redactedCaller": true,
+      "integrity": "record-and-replay",
+      "decision": "allow"
+    },
+    "cite": {
+      "version": "knolo-verified-answer-v1",
+      "bundleSha256": "sha256-a555d5e4c7bd3ef93c9546c7db5b7341c765bbbe022c5c0a1f9df6da39aa6f7e",
+      "pack": {
+        "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+        "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7"
+      }
+    }
+  },
+  {
+    "file": "proof/row-4.json",
+    "query": "bib pickup",
+    "status": "ambiguous",
+    "verify": {
+      "ok": true,
+      "version": "knolo-receipt-bundle-v1",
+      "type": "openclaw-knolo-query-v1",
+      "receiptId": "qr_c93aa8ea33654f5e9e0151c5",
+      "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "principal": "box:reader",
+      "redactedCaller": true,
+      "integrity": "record-and-replay",
+      "decision": "allow"
+    },
+    "cite": {
+      "version": "knolo-verified-answer-v1",
+      "bundleSha256": "sha256-4f3c26596dea7d10be91de9ff361a0b344ea63c21b69d6e3e414a303044c99e6",
+      "pack": {
+        "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+        "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7"
+      }
+    }
+  }
+]

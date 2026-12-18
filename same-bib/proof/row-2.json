@@ -1,0 +1,84 @@
+{
+  "version": "knolo-receipt-bundle-v1",
+  "type": "openclaw-knolo-query-v1",
+  "pack": {
+    "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+    "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7"
+  },
+  "principal": "box:reader",
+  "policy": {
+    "version": 1,
+    "default": "deny",
+    "rules": [
+      {
+        "effect": "allow",
+        "action": "query",
+        "principal": "box:reader",
+        "kind": "chunk"
+      },
+      {
+        "effect": "allow",
+        "action": "read",
+        "principal": "box:reader",
+        "kind": "chunk"
+      }
+    ]
+  },
+  "redacted": {
+    "caller": true
+  },
+  "receipt": {
+    "version": "openclaw-knolo-query-v1",
+    "receiptId": "qr_fc0784e49e7842d28a2b578e",
+    "createdAt": "2026-12-18T16:28:16.097Z",
+    "imageId": "pickup",
+    "byteSha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+    "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+    "query": "shuttle parking",
+    "match": "none",
+    "hitCount": 0,
+    "durationMs": 9,
+    "queryResult": {
+      "version": 1,
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "plan": {
+        "version": 1,
+        "source": "knowledge-image-v5",
+        "kind": "chunk",
+        "filters": [],
+        "search": null,
+        "limit": 2,
+        "textQuery": {
+          "mode": "all",
+          "terms": [
+            {
+              "text": "shuttle",
+              "phrase": false
+            },
+            {
+              "text": "parking",
+              "phrase": false
+            }
+          ],
+          "rank": "relevance"
+        }
+      },
+      "planRoot": "sha256-ef4ffb099c8c6086495f4b617051549e9f3a8b05630a1b0c89331cdb71a2b8e9",
+      "hits": [],
+      "resultRoot": "sha256-2d37c6d2ea448b3bd4b05d4bf3680a37b2f903fe2bc581792dc4f99a10d3d395"
+    },
+    "authorization": {
+      "version": 1,
+      "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+      "policyRoot": "sha256-f8a22a5f1cc3700af15056343ba8372c80927fe5c618bd69a9ffeb46608df336",
+      "planRoot": "sha256-ef4ffb099c8c6086495f4b617051549e9f3a8b05630a1b0c89331cdb71a2b8e9",
+      "principal": "box:reader",
+      "action": "query",
+      "decision": "allow",
+      "allowedHits": [],
+      "deniedHits": [],
+      "authorizationRoot": "sha256-2a81b9224f4710d8b8458fc5659c56ed379a35f1ca37e7fc34552988a107156d"
+    },
+    "returned": []
+  }
+}

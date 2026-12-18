@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>Same Bib · Offline batch review</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#14213e;--muted:#526176;--line:#d6dce4;--acid:#d6fa69;--green:#065f4c;--rust:#98340c;--paper:#f4f6f9}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+main,header div{width:min(956px,92%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+header div,.row,.bar,.tag,.item{display:flex;align-items:center;gap:16px}
+header div{height:61px;justify-content:space-between}
+header b{font-size:21px;letter-spacing:-1px;font-style:italic}
+header b:before{display:inline-block;content:"";width:29px;height:17px;transform:skew(-22deg);background:repeating-linear-gradient(90deg,#5143cf 0 6px,transparent 6px 10px);vertical-align:-1px;margin:0 10px 0 3px}
+small,dt,.stamp,.item b,.ticket strong{font:700 12px/1.4 ui-monospace,monospace;letter-spacing:.07em;text-transform:uppercase}
+small,dt{color:var(--muted)}
+main{padding:32px 0}
+h1,h2,p,blockquote,dl,dd{margin:0}
+h1{font-size:clamp(33px,5.1vw,49px);line-height:1.05;letter-spacing:-.055em}
+h2{font-size:21px;letter-spacing:-.035em;line-height:1.15}
+.lede{max-width:700px;color:var(--muted);margin:12px 0 21px}
+.bar{padding:20px 23px;border-radius:14px;background:var(--ink);color:white;justify-content:space-between}
+.bar strong{font-size:23px;letter-spacing:-.035em;line-height:1.2}
+.bar p{font-size:14px;color:#d8e0ee;margin-top:5px}
+#verified{color:var(--acid);display:block;margin-bottom:6px}
+button{display:flex;gap:10px;align-items:center;justify-content:center;background:var(--acid);color:var(--ink);font:700 15px system-ui,sans-serif;padding:14px 17px;border:none;border-radius:9px;cursor:pointer;white-space:nowrap}
+button:before{content:'⇄';font:700 22px/1 system-ui,sans-serif}
+button:hover{background:#efffb6}
+button:focus-visible,summary:focus-visible{outline:3px solid #eb851c;outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+#tickets{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0 20px}
+.ticket,.list,details{border:1px solid var(--line);border-radius:14px;background:white;min-width:0}
+.ticket{position:relative;overflow:hidden}
+.tag{padding:14px 20px;border-bottom:2px dashed var(--line);background:linear-gradient(120deg,#eeedff,#fdfdff);color:#3d3197}
+.ticket:nth-child(2) .tag{background:linear-gradient(120deg,#dfefef,#fbfefe);color:#125a5f}
+.number{font:850 italic 51px/1 ui-monospace,monospace;letter-spacing:-.09em;padding-right:10px}
+.ticket strong{display:block;margin-bottom:3px}
+.body{padding:17px 20px}
+.stamp{display:inline-block;font-size:11px;letter-spacing:.04em;padding:4px 8px;border-radius:5px;color:var(--green);background:#e1f5ed}
+blockquote,.failure{font-size:15px;line-height:1.48;margin-top:9px}
+.bad .stamp{background:#ffeadf;color:var(--rust)}
+.bad #verdict,.bad #verified.error{color:#ffb592}
+.failure{color:var(--rust)}
+.list{padding:0 19px;margin-top:11px}
+.item{padding:12px 0;font-size:14px;gap:13px}
+.item+.item{border-top:1px solid var(--line)}
+.item b{color:var(--muted)}
+.item .stamp{margin-left:auto;background:#eef1f6;color:#45556d}
+details{padding:15px 19px;margin:16px 0;font-size:14px}
+summary{cursor:pointer;font-weight:680}
+dt{margin-top:14px}
+dd,pre{font:13px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+footer,footer summary{color:var(--muted);font-size:13px}
+footer details{background:none;border:none;padding:0;margin:9px 0}
+@media(max-width:690px){
+ main{padding:22px 0}header div{height:52px}header b{font-size:18px}
+ header small{font-size:10px;letter-spacing:.02em}
+ .bar{align-items:stretch;flex-direction:column;padding:17px;gap:13px}
+ .bar strong{font-size:21px}button{width:100%;padding:12px}
+ .lede{font-size:15px;margin:10px 0 16px}
+ #tickets{grid-template-columns:1fr;gap:12px;margin-top:12px}
+ .tag{padding:12px 15px;gap:12px}.number{font-size:44px}.body{padding:13px 15px}
+ .list,details{padding-left:13px;padding-right:13px}.item{gap:8px;flex-wrap:wrap}
+ h2{font-size:19px}
+}
+</style>
+<header><div><b>Same Bib</b><small>Offline batch review</small></div></header>
+<main>
+<h1>One bib, two pickup desks.</h1>
+<p class="lede">Two events issued bib 041. Five replies arrive in reverse order. Swap the two 041 assignments to see what a receipt check alone can miss.</p>
+<section class="bar" aria-label="Verification">
+  <div role="status" aria-atomic="true">
+    <small id="verified">Checking receipts locally…</small>
+    <strong id="verdict"></strong><p id="reason"></p>
+  </div>
+  <button id="swap" type="button" disabled>Swap assignments</button>
+</section>
+<noscript>Enable JavaScript to replay the bundled receipts.</noscript>
+<section id="tickets" aria-label="Requests for bib 041"></section>
+<section aria-label="Other requests"><small>Other requests</small><div class="list" id="other"></div></section>
+<details>
+  <summary>Inspect the five receipts and the image pin</summary>
+  <p>Incoming replies appear in reverse order. Positions start at zero.</p>
+  <dl id="evidence"></dl>
+</details>
+<footer>
+  <p>Fictional race notices. Knolo checks retrieval and access locally. The reader checks which request each receipt answers. Neither check confirms a runner’s identity.</p>
+  <details><summary>Credits and Apache 2.0 license</summary><pre><!-- TERMS --></pre></details>
+</footer>
+</main>
+<script>/* APP */</script>
+</html>

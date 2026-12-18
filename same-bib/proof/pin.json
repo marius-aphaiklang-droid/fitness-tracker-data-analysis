@@ -1,0 +1,6 @@
+{
+  "sha256": "25d516ddd7b83fe3132d66ef909da3459067805890f522cc827580c6bd4112f0",
+  "stateRoot": "sha256-a8084fe9f045d1fa00bab4ef282c798e30392daabc90579560e742bdd45a31b7",
+  "id": "pickup",
+  "principal": "box:reader"
+}
