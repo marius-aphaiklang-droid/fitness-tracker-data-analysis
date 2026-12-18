@@ -19,5 +19,10 @@ const license = 'Split Decision includes a bundled, minified copy of @knolo/core
 const html = read('viewer/index.html')
   .replace('<!-- TERMS -->', () => license.replaceAll('&','&amp;').replaceAll('<','&lt;'))
   .replace('/* REPLAY */', () => js);
-writeFileSync(location('Split-Decision.html'),html);
-console.log('Built Split-Decision.html from six verified receipts.');
+if (process.argv.includes('--check')) {
+  if (html !== read('demo/Review.html')) throw new Error('Rebuild demo/Review.html before release');
+  console.log('Offline viewer matches a clean build.');
+} else {
+  writeFileSync(location('Split-Decision.html'),html);
+  console.log('Built Split-Decision.html from six verified receipts.');
+}

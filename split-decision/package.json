@@ -2,13 +2,15 @@
   "name": "split-decision-pack",
   "private": true,
   "type": "module",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "Apache-2.0",
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "verify": "node scripts/verify.mjs",
     "review": "node scripts/review.mjs",
-    "viewer": "node scripts/viewer.mjs"
+    "viewer": "node scripts/viewer.mjs",
+    "handoff": "node scripts/handoff.mjs",
+    "check-demo": "node scripts/viewer.mjs --check"
   },
   "devDependencies": {
     "@knolo/box": "0.1.2",

@@ -3,3 +3,7 @@ node_modules/
 .DS_Store
 
 Split-Decision.html
+
+*.review.json
+!demo/finish.review.json
+/proof/

@@ -1,3 +1,5 @@
+import {openDesk, MAX_BYTES} from '../handoff.mjs';
+import {formRace, raceForm} from './form.mjs';
 import {queries, reviewCard, checkClaim} from '../review.mjs';
 
 const {bytes, receipts, pin} = PACK;
@@ -9,13 +11,15 @@ const names = {
   echo:'Repeated chip reads', conflict:'Conflicting evidence', clock:'Race clock',
 };
 const reasons = {
+  invalid_turns:'Each chip reading must be strictly inside the race clock.',
+  invalid_backups:'Each marshal reading must be strictly inside the race clock.',
   short_leg:'One leg took less than 60 seconds before adjustments. Check the crossing times.',
   invalid_neutral:'A stoppage falls outside the race clock. Check both endpoints before scoring.',
   extra_backup:'Extra manual readings need reconciliation. Review the original log.',
   turn_order:'Chip readings must increase strictly. Check for duplicate or out-of-order timestamps.',
   turn_count:'The number of retained crossings prevents automatic scoring.',
   missing_backup:'One chip reading is missing. Request one independent marshal record.',
-  invalid_clock:'Finish precedes start. Check the clock before assuming a rollover.',
+  invalid_clock:'Use one clock between 0 and 86400 seconds. Finish must follow start.',
   invalid_penalty:'The penalty must be between 0 and 3,600 whole seconds.',
 };
 for (const id of Object.keys(queries)) $('select').add(new Option(names[id],id));
@@ -47,7 +51,7 @@ function draw(row) {
       'No time can be released for this record.' : 'Accepted crossings at '+result.turns.join(' and ')+' seconds.';
     return;
   }
-  $('heading').textContent = 'Where the pauses overlap';
+  $('heading').textContent = audit.duplicateSeconds ? 'Where the pauses overlap' : 'Time taken off the clock';
   const lo = audit.segments[0].start, hi = audit.segments.at(-1).end;
   const pct = s => (s*100/(hi-lo))+'%';
   function track(label,segments) {
@@ -77,8 +81,9 @@ function draw(row) {
   }
   graph.append(labels);
   const overlap = audit.segments.filter(s=>s.count>1).map(s=>s.start+'–'+s.end+' s').join(', ');
-  $('detail').textContent = 'Count the striped interval ('+overlap+') once. The pauses total '+
-    audit.rawSeconds+' s individually and cover '+audit.unionSeconds+' s of the race clock.';
+  $('detail').textContent = overlap ? 'Count the striped sections ('+overlap+') once. The pauses total '+
+    audit.rawSeconds+' s individually and cover '+audit.unionSeconds+' s of the race clock.' :
+    'No duplicate deductions. The approved pauses cover '+audit.unionSeconds+' seconds.';
 }
 
 function compare() {
@@ -91,42 +96,54 @@ function compare() {
     value+' s is '+Math.abs(answer.delta)+' s too '+(answer.delta>0?'fast':'slow')+'. The computed time is '+answer.net+' s.';
 }
 
-function render() {
-  const id = $('select').value;
-  tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
-  const image = original.slice();
-  if (damaged) image[image.length-1] ^= 1;
-  $('break').textContent = damaged ? 'Restore original image' : 'Flip one image byte';
+let mode = 'example';
+let epoch = 0;
+let desk;
+let lastInput;
+const fields = ['start','finish','turns','backups','neutral','penalty'];
+
+function clearResult() {
+  epoch++;
   row = undefined;
-  $('decision').hidden = true;
-  $('source').textContent = $('inputs').textContent = '';
-  let card;
-  try {
-    card = reviewCard(id,receipts[id],image,pin);
-  } catch {
-    $('fail').hidden = false;
-    $('dot').className = 'bad';
-    $('dot').textContent = 'Verification failed';
-    $('fail').textContent = damaged ?
-      'One byte changed in a temporary copy. The proof failed, so the reader withheld the result. Restore the original image below to try again.' :
-      'This image or receipt could not be verified. No race time was issued.';
-    return;
-  }
-  row = card.rows[index];
-  const {evidence:e} = card;
-  const {input,range,result:r} = row;
-  $('fail').hidden = true;
-  $('decision').hidden = false;
+  $('issue').disabled = false;
+  $('decision').hidden = $('fail').hidden = $('saveBox').hidden = $('trace').hidden = true;
+  $('source').textContent = $('inputs').textContent = $('proofStatus').textContent = '';
   $('dot').className = '';
-  $('dot').textContent = '✓ Receipt verified locally';
+  $('dot').textContent = mode === 'open' ? 'Awaiting review file' : 'Awaiting calculation';
+}
+function fail(message) {
+  clearResult();
+  $('fail').hidden = false;
+  $('dot').className = 'bad';
+  $('dot').textContent = 'No result';
+  $('fail').textContent = message;
+  $('fail').focus({preventScroll:true});
+}
+function localDesk() {
+  return desk ??= openDesk(original,receipts,pin);
+}
+
+function display(card, selected, proposed, imported) {
+  row = selected;
+  lastInput = row.input;
+  const {input, range, result:r} = row;
+  const e = card.evidence;
+  const valid = r.status === 'ok';
+  $('decision').hidden = $('saveBox').hidden = $('trace').hidden = false;
+  $('break').hidden = mode !== 'example';
+  $('trace').querySelector('summary').textContent = mode === 'example' ?
+    'Inspect the receipt and test a damaged copy' : 'Inspect the timing record and rule evidence';
+  $('dot').textContent = imported ? '✓ Input and six rules verified' :
+    mode === 'edit' ? '✓ Six rule receipts verified' : '✓ Receipt verified locally';
   $('rule').textContent = card.rule;
   $('inputs').textContent = showInputs(input);
   $('source').textContent = [
-    'Query   '+e.query, 'Source  '+e.path, 'Input   chunk bytes ['+range.join(', ')+')',
+    'Query   '+e.query, 'Source  '+e.path,
+    range ? 'Input   chunk bytes ['+range.join(', ')+')' :
+      imported ? 'Input   '+imported.bundle.receipt.receiptId : 'Input   local, outside the rule receipts',
     'File    '+e.file,'Receipt '+e.receiptId,'Object  '+e.objectId,
     'SHA-256 '+pin.sha256,'Root    '+pin.stateRoot,
   ].join('\n');
-  const valid = r.status==='ok';
   $('status').textContent = valid ? 'Finish time  /  mm:ss' : 'Human review required';
   $('score').textContent = valid ? formatTime(r.net) : 'HOLD';
   $('math').textContent = valid ? r.elapsed+' − '+r.neutralized+' + '+r.penalty+' = '+r.net+' s' : r.code.replaceAll('_',' ');
@@ -135,13 +152,121 @@ function render() {
     r.code === 'marshal' ? 'A single manual timestamp fills the missing crossing.' :
     'The timing record passes the crossing and minimum leg checks.' : reasons[r.code];
   draw(row);
-  $('claim').value = valid ? r.net-row.audit.duplicateSeconds : Math.max(0,input.finish-input.start);
+  $('claim').value = proposed ?? (valid ? Math.max(0,r.net-row.audit.duplicateSeconds) :
+    Math.min(90000,Math.max(0,input.finish-input.start)));
+  $('claim').disabled = Boolean(imported);
+  $('check').hidden = $('issue').hidden = Boolean(imported);
+  $('claimTitle').textContent = imported ? 'Replayed proposal' : 'Check a proposed time';
+  $('claimHint').textContent = imported ? 'The saved decision agrees with a fresh calculation.' :
+    'Try a different number. The evidence stays fixed.';
+  $('saveTitle').textContent = imported ? 'Input proof verified' : 'Hand off this decision';
+  $('saveHelp').textContent = imported ?
+    (imported.pinned ? 'The independent input hash matches.' :
+      'No independent hash was supplied. This checks consistency only.') :
+    'Save the numeric record, proposed time and its Knolo proof for a second reviewer.';
+  if (imported) $('proofStatus').textContent = 'Input SHA-256  '+imported.hash;
   compare();
 }
 
+function render() {
+  clearResult();
+  const id = $('select').value;
+  tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+  const image = original.slice();
+  if (damaged) image[image.length-1] ^= 1;
+  $('break').textContent = damaged ? 'Restore original image' : 'Flip one image byte';
+  let card;
+  try {
+    card = reviewCard(id,receipts[id],image,pin);
+  } catch {
+    fail(damaged ? 'One byte changed in a temporary copy. The proof failed. Restore the original image below to try again.' :
+      'The example or receipt could not be verified.');
+    $('trace').hidden = $('break').hidden = false;
+    return;
+  }
+  display(card,card.rows[index]);
+}
+
+function changeMode(next) {
+  if (mode === next) return;
+  mode = next;
+  clearResult();
+  damaged = false;
+  $('trace').open = false;
+  for (const id of ['example','edit','open']) {
+    $(id+'Mode').setAttribute('aria-pressed',String(mode===id));
+    $(id==='example'?'examples':id).hidden = mode !== id;
+  }
+  $('kicker').textContent = mode==='example' ? 'Timing desk  /  18 synthetic records' :
+    mode==='edit' ? 'Timing desk  /  Local record' : 'Timing desk  /  Second review';
+  if (mode === 'example') render();
+  if (mode === 'edit' && lastInput) {
+    for (const [id,value] of Object.entries(raceForm(lastInput))) $(id).value = value;
+  }
+}
+
+for (const id of ['example','edit','open']) $(id+'Mode').onclick = () => changeMode(id);
 $('select').onchange = () => {index=0;render();};
 tabs.forEach((b,i)=>{b.onclick = () => {index=i;render();};});
 $('break').onclick = () => {damaged=!damaged;render();};
-$('claim').oninput = () => {$('answer').textContent='';};
-document.querySelector('form').onsubmit = event => {event.preventDefault();compare();};
+$('claim').oninput = () => {
+  epoch++;
+  $('issue').disabled = false;
+  $('proofStatus').textContent = $('answer').textContent = '';
+};
+$('claimForm').onsubmit = event => {event.preventDefault();compare();};
+
+$('raceForm').oninput = clearResult;
+$('raceForm').onsubmit = event => {
+  event.preventDefault();
+  clearResult();
+  try {
+    const input = formRace(Object.fromEntries(fields.map(id=>[id,$(id).value])));
+    const review = localDesk().assess(input, 0);
+    display(review.card,review.row);
+  } catch (err) {
+    fail(err instanceof TypeError || err instanceof RangeError ? err.message : 'Rule verification failed.');
+  }
+};
+$('issue').onclick = async () => {
+  if (!row || !$('claim').reportValidity()) return;
+  compare();
+  const turn = ++epoch;
+  $('issue').disabled = true;
+  try {
+    const content = await localDesk().create(row.input, Number($('claim').value));
+    if (turn !== epoch) return;
+    const {hash} = localDesk().replay(content);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content],{type:'application/json'}));
+    a.download = 'race-'+hash.slice(0,12)+'.json';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 30000);
+    $('proofStatus').textContent = 'Send this input SHA-256 separately for an independent check. '+hash;
+  } catch {
+    if (turn === epoch) $('proofStatus').textContent = 'Could not create a proof. Open this file in a current browser with Web Crypto enabled.';
+  } finally {
+    if (turn === epoch) $('issue').disabled = false;
+  }
+};
+$('fileForm').oninput = clearResult;
+$('fileForm').onsubmit = async event => {
+  event.preventDefault();
+  clearResult();
+  const turn = epoch;
+  const file = $('upload').files[0];
+  if (!file || file.size > MAX_BYTES) return fail('Choose a review JSON up to 64 KiB.');
+  const expected = $('expected').value.trim().toLowerCase();
+  if (expected && !/^[a-f0-9]{64}$/.test(expected)) return fail('Use a 64-character hexadecimal input hash.');
+  try {
+    const content = await file.text();
+    if (turn !== epoch) return;
+    const verified = localDesk().replay(content,expected||undefined);
+    display(verified.card, verified.row, verified.proposed, verified);
+  } catch (e) {
+    if (turn === epoch) fail(e.message === 'Different input hash' ? 'The supplied input hash does not match this record.' :
+      e.message === 'Decision mismatch' ? 'The saved verdict disagrees with the calculation. No time was released.' :
+      'The file, rule version or input proof could not be verified.');
+  }
+};
 render();

@@ -1,6 +1,5 @@
 import {mountKnowledgeImageV5, verifyKnoloReceiptBundleV1} from '@knolo/core';
-import {judge} from './judge.mjs';
-import {auditWindows} from './intervals.mjs';
+import {scoreRace} from './score.mjs';
 
 // Bind the intent independently of user-supplied receipt labels and authoring files.
 export const queries = Object.freeze({
@@ -26,16 +25,9 @@ function decide(line, start) {
   const separator = line.indexOf(' -> ');
   requireCheck(separator > 0, 'Example lacks an input boundary');
   const source = line.slice(0, separator);
-  const input = JSON.parse(source);
-  const result = judge(input);
-  const end = start + new TextEncoder().encode(source).length;
-  const row = {input, range: [start, end], result};
-  if (result.status === 'ok') {
-    row.audit = auditWindows(input.neutral ?? [], input.start, input.finish);
-    requireCheck(row.audit.unionSeconds === result.neutralized, 'Conflicting interval calculations');
-    const recomputed = input.finish - input.start - row.audit.unionSeconds + (input.penalty ?? 0);
-    requireCheck(recomputed === result.net, 'Conflicting finish times');
-  }
+  const row = scoreRace(JSON.parse(source));
+  const {result} = row;
+  row.range = [start, start + new TextEncoder().encode(source).length];
   const expected = JSON.parse(line.slice(separator + 4));
   for (const [field,value] of Object.entries(expected)) {
     requireCheck(result[field] === value, 'Published example disagrees on '+field);

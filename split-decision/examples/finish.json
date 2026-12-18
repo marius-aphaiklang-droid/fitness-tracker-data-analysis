@@ -1,0 +1,10 @@
+{
+  "input": {
+    "start": 0,
+    "turns": [100, 102, 200],
+    "finish": 300,
+    "neutral": [[110, 150], [140, 180]],
+    "penalty": 15
+  },
+  "proposed": 235
+}
