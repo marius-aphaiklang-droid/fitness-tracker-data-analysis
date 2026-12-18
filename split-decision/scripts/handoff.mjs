@@ -26,14 +26,15 @@ async function run([action, file, target, expected, ...rest]) {
     throw new Error('Usage: create INPUT OUTPUT | verify FILE [SHA256] | extract FILE NEW_DIR [SHA256]');
   }
 
-  const {row, comparison, proposed, hash, pinned, card, image:bytes, bundle} = desk.replay(text,trust);
+  const {row, comparison, proposed, hash, pinned, card, cards, image:bytes, bundle} = desk.replay(text,trust);
   if (action === 'create') writeFileSync(target,text,{flag:'wx',mode:0o600});
   if (action === 'extract') {
     mkdirSync(target,{mode:0o700});
     writeFileSync(join(target,'input.v5'),bytes,{flag:'wx',mode:0o600});
     writeFileSync(join(target,'receipt.json'),JSON.parse(text).receiptJson,{flag:'wx',mode:0o600});
   }
-  console.log(JSON.stringify({comparison,proposed,hash,pinned,rule:card.evidence,inputReceipt:bundle.receipt.receiptId,...row}, null,2));
+  const rules = cards.map(c => c.evidence);
+  console.log(JSON.stringify({comparison,proposed,hash,pinned,rule:card.evidence,rules,inputReceipt:bundle.receipt.receiptId,...row}, null,2));
 }
 
 run(process.argv.slice(2)).catch(e=>{

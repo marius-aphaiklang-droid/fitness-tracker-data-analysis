@@ -21,10 +21,12 @@ test('a second reader reproduces all 18 outcomes, including 12 holds without a t
   let count = 0, holds = 0;
   for (const {card} of records) for (const row of card.rows) {
     const sent = await desk.create(row.input, row.result.net ?? 0);
-    const {comparison, row:received, ruleReceipts} = receiver.replay(sent);
+    const {comparison, row:received, ruleReceipts, cards} = receiver.replay(sent);
     assert.deepEqual(received.result, row.result);
     assert.deepEqual(received.audit, row.audit);
     assert.equal(new Set(ruleReceipts).size, 6);
+    assert.ok(cards.some(c => c.id === card.id));
+    assert.deepEqual(cards, desk.cardsFor(row));
     if (row.result.status === 'hold') {
       assert.deepEqual(comparison, {verdict:'hold', code:row.result.code});
       assert.ok(!('net' in received.result));
@@ -33,6 +35,39 @@ test('a second reader reproduces all 18 outcomes, including 12 holds without a t
     count++;
   }
   assert.deepEqual([count,holds],[18,12]);
+});
+
+test('a marshal, echo and overlapping pauses have distinct supporting receipts on replay', async () => {
+  const combined = {...input,turns:[100,103],backups:[200]};
+  const local = desk.assess(combined,235);
+  const sent = await desk.create(combined,235);
+  const received = desk.replay(sent);
+  for (const review of [local, received]) {
+    assert.deepEqual(review.comparison,correction);
+    assert.equal(review.card.id,'recovery');
+    assert.equal(review.card,review.cards[0]);
+    const ids = review.cards.map(c => c.id);
+    assert.deepEqual(ids.toSorted(),['clock','echo','minimum','neutral','recovery']);
+    for (const {id,evidence} of review.cards) {
+      assert.deepEqual(evidence,records.find(r => r.id === id).card.evidence);
+    }
+  }
+  // The sender cannot add a self-selected rule list to the review file.
+  assert.throws(() => desk.replay(JSON.stringify({...JSON.parse(sent),rules:[]})),/Unrecognized/);
+});
+
+test('the rule list follows the decisions reached before each hold', () => {
+  for (const [change,code,ids] of [
+    [{finish:0},'invalid_clock',['clock']],
+    [{turns:[100,102]},'missing_backup',['recovery','clock','echo']],
+    [{turns:[100],backups:[150]},'short_leg',['minimum','clock','recovery']],
+    [{turns:[100,103,106,200]},'turn_count',['conflict','clock','echo']],
+    [{neutral:[[200,301]]},'invalid_neutral',['neutral','clock']],
+  ]) {
+    const {cards,comparison} = desk.assess({...input,...change},235);
+    assert.deepEqual(comparison,{verdict:'hold',code});
+    assert.deepEqual(cards.map(c => c.id),ids);
+  }
 });
 
 test('a valid input proof cannot justify a changed verdict or extra claim', () => {
@@ -90,6 +125,10 @@ test('isolated CLI handoff, independent Knolo verify and cite, no replacement of
   const original = read('review.json');
   assert.equal(made.hash,hash);
   assert.equal(made.pinned,false);
+  assert.deepEqual(made.rule,made.rules[0]);
+  assert.deepEqual(made.rules,desk.assess(input,235).cards.map(c => c.evidence));
+  assert.deepEqual(made.rules.map(r=>r.path).toSorted(),
+    ['skills/clock/SKILL.md','skills/minimum/SKILL.md','skills/neutral/SKILL.md']);
   assert.deepEqual(cli('verify','review.json',hash), {...made,pinned:true});
   assert.deepEqual(cli('extract','review.json','proof',hash).comparison,correction);
   const bytes = read('proof/input.v5');

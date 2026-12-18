@@ -1,11 +1,17 @@
+import {normalizeRace} from '../race-input.mjs';
+
 // Keep the numeric editor grammar separate from the scoring policy.
 function readings(text, convert) {
   return text.trim() === '' ? [] : text.split(',').map(s => convert(s.trim()));
 }
 
-function timestamp(token) {
-  if (!/^-?\d+$/.test(token)) throw new TypeError('Separate whole-second readings with commas.');
+function timestamp(token, hint = 'Enter a whole number of seconds.') {
+  if (!/^-?\d+$/.test(token)) throw new TypeError(hint);
   return Number(token);
+}
+
+function crossing(token) {
+  return timestamp(token,'Use whole seconds separated by commas, e.g. 100, 200.');
 }
 
 function pause(token) {
@@ -14,11 +20,35 @@ function pause(token) {
   return [Number(pair[1]), Number(pair[2])];
 }
 
-export function formRace({start, turns, finish, backups, neutral, penalty}) {
-  return {
-    start:timestamp(start), turns:readings(turns,timestamp), finish:timestamp(finish),
-    backups:readings(backups,timestamp), neutral:readings(neutral,pause), penalty:timestamp(penalty),
-  };
+// Validate in tab order, including transport bounds, before moving to the next field.
+const controls = [
+  ['start','Start',timestamp],
+  ['finish','Finish',timestamp],
+  ['penalty','Penalty',timestamp],
+  ['turns','Chip reads',text => readings(text,crossing)],
+  ['backups','Marshal reads',text => readings(text,crossing)],
+  ['neutral','Pauses',text => readings(text,pause)],
+];
+
+export function formRace(values) {
+  let race = {start:0,finish:0,turns:[]};
+  for (const [field,label,parse] of controls) {
+    let value;
+    try {
+      const text = values?.[field];
+      if (typeof text !== 'string') throw new TypeError('Enter a timing value.');
+      value = parse(text);
+      race = normalizeRace({...race,[field]:value});
+    } catch (error) {
+      error.field = field;
+      // The grammar produces dense lists, so only the transport length can fail here.
+      const hint = Array.isArray(value) && error instanceof TypeError ?
+        'Use at most 32 entries.' : error.message;
+      error.message = label+' — '+hint;
+      throw error;
+    }
+  }
+  return race;
 }
 
 export function raceForm(input) {

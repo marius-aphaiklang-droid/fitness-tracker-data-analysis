@@ -4,12 +4,12 @@
 
 [Download the offline viewer](demo/Review.html?raw=true) · [Example review file](demo/finish.review.json?raw=true) · [Agent and CLI guide](GUIDE.md)
 
-## Try it in one minute
+## Try version 1.3 offline
 
 1. Download **Review.html**, then open the saved file in a current browser. The viewer needs no server or account.
-2. Choose **Edit times**. Change the pauses to `110-150, 150-190`. Select **Calculate time**. The clock now reads **03:55** because the overlap is gone.
-3. Select **Save review file**. In a fresh copy of the viewer choose **Open review** and replay the JSON. To check it is the same input, supply the SHA-256 from the first reviewer separately.
-4. Try deleting the second chip reading with no marshal backup. The result goes on **HOLD**. The proof still verifies.
+2. Choose **Edit times**. Change the pauses to `110-150, 150-190` and select **Calculate time**. The proposal stays at **235**. With no overlap the computed time now matches it at **03:55**. Change the penalty to 20 and recalculate. The proposal is now five seconds too fast.
+3. Set **Chip reads** to `100` and calculate. **HOLD** appears by the button. Add `200` under **Marshal reads** and recalculate. **How the rules apply** explains the backup, elapsed time, leg lengths and pause deduction. Expand the evidence below to read each original rule and receipt.
+4. Select **Save review file**. Open the JSON in a fresh copy of the viewer under **Open review**. Without a separate input hash the viewer checks internal consistency. For an independent comparison, enter the SHA-256 received separately from the first reviewer.
 
 ![Timing desk showing overlapping pauses and a ten-second correction](viewer/preview.png)
 
@@ -31,7 +31,7 @@ npm run verify
 npm run check-demo
 ```
 
-The suite includes 18 end-to-end records and an independent interval sweep checked against a second-by-second reference across 3,375 combinations. The integration check rebuilds the original pack, mounts it over MCP, verifies and cites fresh and shipped receipts and rejects changed evidence. The last command checks the bundled viewer against a fresh build.
+The shipped review returns a proposal of 235, a net time of 245 and a delta of 10. The `rules` list identifies the supporting receipts. The suite includes 18 end-to-end records and an independent interval sweep checked against a second-by-second reference across 3,375 combinations. The integration check rebuilds the original pack, mounts it over MCP, verifies and cites fresh and shipped receipts and rejects changed evidence. The last command checks the bundled viewer against a fresh build.
 
 ## Rule image pin
 

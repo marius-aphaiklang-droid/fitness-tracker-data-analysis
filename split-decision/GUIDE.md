@@ -28,6 +28,10 @@ Read JSON on stdout only on exit 0. `comparison.verdict` is one of the following
 
 An invalid proof, different expected hash, modified decision or malformed file exits nonzero with no decision on stdout. The `pinned` flag refers to the optional input hash. The rule image always has a separate pin.
 
+In version 1.3, `ruleIds` and `rules` list the applicable rule IDs and their verified evidence in the same order. The first entry gives the main reason. The handoff CLI keeps `rule` as a shorthand for `rules[0]`. The example CLI keeps `evidence` for the source of the original example. A hold only reports decisions reached before scoring stopped. The receiver derives this list locally, so existing version 1.2 review files still work.
+
+For example, in the offline viewer enter chip reads `100, 103`, marshal read `200`, pauses `110-150, 140-180`, start 0, finish 300 and penalty 15. The 103 s echo is ignored. The marshal supplies the missing crossing. All three legs last 100 s. The two pauses remove 70 seconds in total. The clock gives **245 s**. Each of the five rules has a separate receipt in the evidence panel.
+
 The create command accepts exactly `input` and `proposed`. Use integer seconds. Required timing fields are `start`, `turns` (array) and `finish`. Optional fields are `backups` (array), `neutral` (array of half-open pairs) and `penalty`. Each list has at most 32 items. A proposal ranges from 0 to 90000. The transport accepts readings from −86400 to 172800 so bad clocks can be explicitly held. The event clock itself runs from 0 through 86400. Extra fields are rejected. Review JSON is limited to 64 KiB. Numeric readings are visible to anyone with the file.
 
 ### How replay works

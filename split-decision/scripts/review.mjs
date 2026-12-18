@@ -14,7 +14,8 @@ function run() {
       const row = card.rows[Number(example)-1];
       const comparison = checkClaim(row, Number(seconds));
       return console.log(JSON.stringify({id, example:Number(example), proposed:Number(seconds),
-        comparison, ...row, evidence:card.evidence}, null, 2));
+        comparison, ...row, evidence:card.evidence,
+        rules:row.ruleIds.map(key=>cards.find(c=>c.id===key).evidence)}, null, 2));
     }
   }
   if (args.length) {

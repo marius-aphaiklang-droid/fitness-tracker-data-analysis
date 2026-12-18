@@ -1,27 +1,12 @@
 import {openDesk, MAX_BYTES} from '../handoff.mjs';
 import {formRace, raceForm} from './form.mjs';
 import {queries, reviewCard, checkClaim} from '../review.mjs';
+import {names, reasons, proposalFor, describeRule, verificationLabel} from './decision.mjs';
 
 const {bytes, receipts, pin} = PACK;
 const original = Uint8Array.from(atob(bytes), c=>c.charCodeAt(0));
 const $ = id => document.getElementById(id);
 const tabs = [...document.querySelectorAll('.tabs button')];
-const names = {
-  neutral:'Overlapping stoppages', recovery:'Missing crossing', minimum:'Minimum leg time',
-  echo:'Repeated chip reads', conflict:'Conflicting evidence', clock:'Race clock',
-};
-const reasons = {
-  invalid_turns:'Each chip reading must be strictly inside the race clock.',
-  invalid_backups:'Each marshal reading must be strictly inside the race clock.',
-  short_leg:'One leg took less than 60 seconds before adjustments. Check the crossing times.',
-  invalid_neutral:'A stoppage falls outside the race clock. Check both endpoints before scoring.',
-  extra_backup:'Extra manual readings need reconciliation. Review the original log.',
-  turn_order:'Chip readings must increase strictly. Check for duplicate or out-of-order timestamps.',
-  turn_count:'The number of retained crossings prevents automatic scoring.',
-  missing_backup:'One chip reading is missing. Request one independent marshal record.',
-  invalid_clock:'Use one clock between 0 and 86400 seconds. Finish must follow start.',
-  invalid_penalty:'The penalty must be between 0 and 3,600 whole seconds.',
-};
 for (const id of Object.keys(queries)) $('select').add(new Option(names[id],id));
 let index = 0;
 let damaged = false;
@@ -100,50 +85,93 @@ let mode = 'example';
 let epoch = 0;
 let desk;
 let lastInput;
+let proposal;
+let invalidField;
 const fields = ['start','finish','turns','backups','neutral','penalty'];
 
 function clearResult() {
   epoch++;
   row = undefined;
+  if (invalidField) {
+    invalidField.removeAttribute('aria-invalid');
+    invalidField.removeAttribute('aria-describedby');
+    invalidField = undefined;
+  }
+  $('fieldError').hidden = $('traceData').hidden = true;
+  $('outcome').replaceChildren();
+  $('rule').replaceChildren();
+  $('evidence').replaceChildren();
+  $('answer').textContent = '';
   $('issue').disabled = false;
   $('decision').hidden = $('fail').hidden = $('saveBox').hidden = $('trace').hidden = true;
   $('source').textContent = $('inputs').textContent = $('proofStatus').textContent = '';
   $('dot').className = '';
   $('dot').textContent = mode === 'open' ? 'Awaiting review file' : 'Awaiting calculation';
 }
-function fail(message) {
+function fail(message, field) {
   clearResult();
-  $('fail').hidden = false;
   $('dot').className = 'bad';
   $('dot').textContent = 'No result';
+  if (field) {
+    invalidField = $(field);
+    const hint = $('fieldError');
+    hint.textContent = message;
+    hint.hidden = false;
+    invalidField.insertAdjacentElement('afterend',hint);
+    invalidField.setAttribute('aria-invalid','true');
+    invalidField.setAttribute('aria-describedby','fieldError');
+    invalidField.focus();
+    hint.scrollIntoView({block:'nearest'});
+    return;
+  }
+  $('fail').hidden = false;
   $('fail').textContent = message;
-  $('fail').focus({preventScroll:true});
+  $('fail').focus();
 }
 function localDesk() {
   return desk ??= openDesk(original,receipts,pin);
 }
 
-function display(card, selected, proposed, imported) {
+function element(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+// Keep derived summaries out of the verbatim source and its byte ranges.
+function showEvidence(cards, selected, imported, example) {
+  $('inputs').textContent = showInputs(selected.input);
+  $('source').textContent = [
+    example ? 'Example  '+example.evidence.path+' · chunk bytes ['+selected.range.join(', ')+')' :
+      imported ? 'Input receipt  '+imported.bundle.receipt.receiptId : 'Input  Local edit, outside the rule receipts',
+    'Rule SHA-256  '+pin.sha256,'Root  '+pin.stateRoot,
+  ].join('\n');
+  for (const {id,rule,evidence:e} of cards) {
+    const item = document.createElement('li');
+    item.append(element('b',names[id]),describeRule(id,selected));
+    $('rule').append(item);
+    const section = document.createElement('details');
+    section.append(element('summary',names[id]),element('p',rule),element('pre',[
+      'Query    '+e.query, 'Source   '+e.path, 'File     '+e.file,
+      'Receipt  '+e.receiptId, 'Object   '+e.objectId,
+    ].join('\n')));
+    $('evidence').append(section);
+  }
+}
+
+function display(selected, {imported,example} = {}) {
   row = selected;
   lastInput = row.input;
-  const {input, range, result:r} = row;
-  const e = card.evidence;
+  const {result:r} = row;
   const valid = r.status === 'ok';
-  $('decision').hidden = $('saveBox').hidden = $('trace').hidden = false;
+  $('decision').hidden = $('saveBox').hidden = $('trace').hidden = $('traceData').hidden = false;
   $('break').hidden = mode !== 'example';
   $('trace').querySelector('summary').textContent = mode === 'example' ?
-    'Inspect the receipt and test a damaged copy' : 'Inspect the timing record and rule evidence';
-  $('dot').textContent = imported ? '✓ Input and six rules verified' :
-    mode === 'edit' ? '✓ Six rule receipts verified' : '✓ Receipt verified locally';
-  $('rule').textContent = card.rule;
-  $('inputs').textContent = showInputs(input);
-  $('source').textContent = [
-    'Query   '+e.query, 'Source  '+e.path,
-    range ? 'Input   chunk bytes ['+range.join(', ')+')' :
-      imported ? 'Input   '+imported.bundle.receipt.receiptId : 'Input   local, outside the rule receipts',
-    'File    '+e.file,'Receipt '+e.receiptId,'Object  '+e.objectId,
-    'SHA-256 '+pin.sha256,'Root    '+pin.stateRoot,
-  ].join('\n');
+    'Inspect the receipts and test a damaged copy' : 'Inspect the timing record and rule evidence';
+  const evidenceStatus = verificationLabel(imported);
+  $('dot').textContent = evidenceStatus;
+  $('dot').className = imported && !imported.pinned ? 'caution' : '';
+  showEvidence(localDesk().cardsFor(row),row,imported,example);
   $('status').textContent = valid ? 'Finish time  /  mm:ss' : 'Human review required';
   $('score').textContent = valid ? formatTime(r.net) : 'HOLD';
   $('math').textContent = valid ? r.elapsed+' − '+r.neutralized+' + '+r.penalty+' = '+r.net+' s' : r.code.replaceAll('_',' ');
@@ -152,20 +180,29 @@ function display(card, selected, proposed, imported) {
     r.code === 'marshal' ? 'A single manual timestamp fills the missing crossing.' :
     'The timing record passes the crossing and minimum leg checks.' : reasons[r.code];
   draw(row);
-  $('claim').value = proposed ?? (valid ? Math.max(0,r.net-row.audit.duplicateSeconds) :
-    Math.min(90000,Math.max(0,input.finish-input.start)));
+  if (imported) proposal = String(imported.proposed);
+  proposal = proposalFor(row,example ? undefined : proposal);
+  $('claim').value = proposal;
   $('claim').disabled = Boolean(imported);
   $('check').hidden = $('issue').hidden = Boolean(imported);
   $('claimTitle').textContent = imported ? 'Replayed proposal' : 'Check a proposed time';
   $('claimHint').textContent = imported ? 'The saved decision agrees with a fresh calculation.' :
-    'Try a different number. The evidence stays fixed.';
-  $('saveTitle').textContent = imported ? 'Input proof verified' : 'Hand off this decision';
+    'Your proposal stays fixed when you edit the race times.';
+  $('saveTitle').textContent = imported ? (imported.pinned ? 'Independent hash matched' : 'Consistency check only') : 'Hand off this decision';
   $('saveHelp').textContent = imported ?
     (imported.pinned ? 'The independent input hash matches.' :
       'No independent hash was supplied. This checks consistency only.') :
-    'Save the numeric record, proposed time and its Knolo proof for a second reviewer.';
+    'The file includes the readings, proposed time, verdict and query receipt. Share the input hash separately.';
   if (imported) $('proofStatus').textContent = 'Input SHA-256  '+imported.hash;
   compare();
+  if (!example) {
+    const outcome = $('outcome');
+    outcome.className = valid ? '' : 'hold';
+    outcome.append(element('strong',valid ? 'Calculated time · '+formatTime(r.net)+' ('+r.net+' s)' :
+      'HOLD · '+reasons[r.code]));
+    if (imported) outcome.append(element('span',evidenceStatus));
+    outcome.scrollIntoView({block:'nearest'});
+  }
 }
 
 function render() {
@@ -178,13 +215,14 @@ function render() {
   let card;
   try {
     card = reviewCard(id,receipts[id],image,pin);
+    localDesk();
   } catch {
     fail(damaged ? 'One byte changed in a temporary copy. The proof failed. Restore the original image below to try again.' :
       'The example or receipt could not be verified.');
     $('trace').hidden = $('break').hidden = false;
     return;
   }
-  display(card,card.rows[index]);
+  display(card.rows[index],{example:card});
 }
 
 function changeMode(next) {
@@ -210,6 +248,7 @@ $('select').onchange = () => {index=0;render();};
 tabs.forEach((b,i)=>{b.onclick = () => {index=i;render();};});
 $('break').onclick = () => {damaged=!damaged;render();};
 $('claim').oninput = () => {
+  proposal = $('claim').value;
   epoch++;
   $('issue').disabled = false;
   $('proofStatus').textContent = $('answer').textContent = '';
@@ -223,9 +262,10 @@ $('raceForm').onsubmit = event => {
   try {
     const input = formRace(Object.fromEntries(fields.map(id=>[id,$(id).value])));
     const review = localDesk().assess(input, 0);
-    display(review.card,review.row);
+    display(review.row);
   } catch (err) {
-    fail(err instanceof TypeError || err instanceof RangeError ? err.message : 'Rule verification failed.');
+    if (fields.includes(err.field)) fail(err.message,err.field);
+    else fail('Rule verification failed.');
   }
 };
 $('issue').onclick = async () => {
@@ -255,14 +295,14 @@ $('fileForm').onsubmit = async event => {
   clearResult();
   const turn = epoch;
   const file = $('upload').files[0];
-  if (!file || file.size > MAX_BYTES) return fail('Choose a review JSON up to 64 KiB.');
+  if (!file || file.size > MAX_BYTES) return fail('Choose a review JSON up to 64 KiB.','upload');
   const expected = $('expected').value.trim().toLowerCase();
-  if (expected && !/^[a-f0-9]{64}$/.test(expected)) return fail('Use a 64-character hexadecimal input hash.');
+  if (expected && !/^[a-f0-9]{64}$/.test(expected)) return fail('Use a 64-character hexadecimal input hash.','expected');
   try {
     const content = await file.text();
     if (turn !== epoch) return;
     const verified = localDesk().replay(content,expected||undefined);
-    display(verified.card, verified.row, verified.proposed, verified);
+    display(verified.row,{imported:verified});
   } catch (e) {
     if (turn === epoch) fail(e.message === 'Different input hash' ? 'The supplied input hash does not match this record.' :
       e.message === 'Decision mismatch' ? 'The saved verdict disagrees with the calculation. No time was released.' :

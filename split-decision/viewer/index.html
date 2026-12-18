@@ -21,7 +21,7 @@ small,#sub,footer,.help{color:var(--sub)}
 main{padding:30px 0 40px}
 button,input,select{font:inherit;background:white;color:inherit;border:1px solid #abbdbd;border-radius:7px;padding:9px 13px}
 button,select,summary{cursor:pointer;font-weight:630}
-select{height:44px;appearance:none;padding:0 40px 0 13px;min-width:254px;line-height:1.4;
+select{height:44px;appearance:none;padding:0 40px 0 13px;min-width:0;max-width:100%;line-height:1.4;
 background:linear-gradient(45deg,transparent 50%,#122d36 50%) right 18px center/6px 6px no-repeat,
 linear-gradient(135deg,#122d36 50%,transparent 50%) right 12px center/6px 6px no-repeat,white}
 summary{list-style:none}summary::-webkit-details-marker{display:none}
@@ -47,7 +47,7 @@ button[aria-pressed=true],#check,.primary{background:var(--teal);border-color:va
 .multi{background:repeating-linear-gradient(-45deg,#ef974c 0 5px,#ffcb84 5px 9px)}
 .labels{display:flex;justify-content:space-between;color:var(--sub);font:13px ui-monospace,monospace;margin-left:96px}
 #detail{font-size:15px;margin-top:14px;color:var(--sub)}
-#dot{color:var(--teal);letter-spacing:.03em;font-size:14px;font-weight:680}
+#dot{letter-spacing:.01em;font-weight:650}
 #dot.bad{color:var(--warn)}
 #claim{width:110px}form{justify-content:flex-start;margin:12px 0}
 #answer{display:block;color:var(--teal);font-weight:620}
@@ -65,7 +65,7 @@ nav button{font-size:14px;background:transparent;border-color:transparent}
 nav button[aria-pressed=true]{background:var(--ink);color:#fff}
 #edit,#open{margin:0 0 18px}
 .fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px;margin:13px 0 16px}
-.fields label,#open label{display:grid;gap:5px;color:var(--sub);letter-spacing:.05em}
+.fields>div,#open label{display:grid;gap:5px;color:var(--sub);letter-spacing:.05em}
 .fields input,#open input{min-width:0;width:100%;font-size:16px;letter-spacing:normal;font-weight:470;color:var(--ink)}
 #open input{margin:3px 0 12px}
 #open h2,#edit h2{margin:0}
@@ -76,26 +76,50 @@ nav button[aria-pressed=true]{background:var(--ink);color:#fff}
 #proofStatus:empty{margin:0}
 input:disabled{opacity:1;background:#f1f4f4;color:var(--ink)}
 button:disabled{opacity:.55;cursor:default}
-#editorHelp,#fail{margin-bottom:14px}
+#fail{margin-bottom:14px}
+#fieldError{display:block;font-size:14px;color:var(--warn);font-weight:600;scroll-margin:12px}
+#open #fieldError{margin:-5px 0 12px}
+#evidence details{padding:10px 14px;margin-top:8px}
+#evidence p{margin:10px 0;font-size:14px}
+input[aria-invalid=true]{border:2px solid var(--warn);background:#fff6ec}
+#outcome{background:#e0f2ea;color:#125348;border-left:4px solid var(--teal);padding:11px 14px;margin:0 0 16px;border-radius:5px;font-size:15px;scroll-margin:10px}
+#outcome.hold{background:#fff1df;color:#74380c;border-color:#be661f}
+#outcome:empty{display:none}
+#outcome span{display:block;font-size:14px;margin-top:3px}
+#rule{list-style:none;margin:0;padding:0;line-height:1.4}
+#rule li+li{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+#rule b{display:block;color:var(--teal)}
+#dot{color:var(--sub);font-size:13px}
+#dot.caution{color:var(--warn)}
+#answer{overflow-wrap:anywhere}
+#source{margin-top:0}
+#trace h3{font-size:16px;margin:18px 0 5px}
+#trace h3+pre{margin-top:0}
+#trace summary{overflow-wrap:anywhere}
+#trace[open] #break{margin:10px 0}
+
 #fail:focus{outline:none}
 #issue{margin-left:auto}
 #edit .row{gap:8px}
 @media(max-width:720px){
 .fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.fields label:nth-child(n+4){grid-column:1/-1}
+.fields>div:nth-child(n+4){grid-column:1/-1}
 #saveBox{padding:16px}
 #issue{margin-left:0}
 nav{display:grid;width:100%;grid-template-columns:repeat(3,1fr)}
-nav button{font-size:13px;padding:9px 3px}
+nav button{font-size:13px;padding:9px 3px;min-height:44px}
+#edit .row button,#verify{width:100%}
+#dot{font-size:12px}
+#score{overflow-wrap:anywhere}
 
 .layout{grid-template-columns:1fr;gap:12px}main{padding-top:20px}.panel,details{padding:18px}.controls{gap:10px}
 header>div{padding:12px 0}header b{font-size:17px}.tag{font-size:10px}
-#score{font-size:56px}.controls>div:first-child,select{width:100%}
+#score{font-size:clamp(42px,14vw,56px)}.controls>div:first-child,select{width:100%}
 }
 </style>
 <header><div><b><i></i>Split Decision</b><span class="tag">Offline race review</span></div></header>
 <main>
-<div class="row"><small id="kicker">Timing desk &nbsp; / &nbsp; 18 synthetic records</small><span id="dot" role="status">Checking evidence…</span></div>
+<div class="row"><small id="kicker">Timing desk &nbsp; / &nbsp; 18 synthetic records</small><span id="dot">Checking evidence…</span></div>
 <h1>Review a finish time</h1>
 <noscript>Enable JavaScript to verify the bundled records.</noscript>
 <nav aria-label="Review mode">
@@ -106,14 +130,14 @@ header>div{padding:12px 0}header b{font-size:17px}.tag{font-size:10px}
 <section id="edit" class="panel" hidden>
   <h2>Enter a race record</h2>
   <p class="help">Whole seconds on one race clock. Use commas between readings. Leave missing observations blank.</p>
-  <form id="raceForm" style="display:block;margin:0">
+  <form id="raceForm" novalidate style="display:block;margin:0">
     <div class="fields">
-      <label>Start<input id="start" type="number" required value="0"></label>
-      <label>Finish<input id="finish" type="number" required value="300"></label>
-      <label>Penalty<input id="penalty" type="number" required value="15"></label>
-      <label>Chip reads<input id="turns" type="text" placeholder="100, 200" maxlength="400"></label>
-      <label>Marshal reads<input id="backups" type="text" placeholder="Optional" maxlength="400"></label>
-      <label>Pauses (start-end)<input id="neutral" type="text" placeholder="110-150, 140-180" maxlength="800"></label>
+      <div><label for="start">Start</label><input id="start" type="number" required value="0"></div>
+      <div><label for="finish">Finish</label><input id="finish" type="number" required value="300"></div>
+      <div><label for="penalty">Penalty</label><input id="penalty" type="number" required value="15"></div>
+      <div><label for="turns">Chip reads</label><input id="turns" type="text" placeholder="100, 200" maxlength="400"></div>
+      <div><label for="backups">Marshal reads</label><input id="backups" type="text" placeholder="Optional" maxlength="400"></div>
+      <div><label for="neutral">Pauses (start-end)</label><input id="neutral" type="text" placeholder="110-150, 140-180" maxlength="800"></div>
     </div>
     <div class="row">
       <p class="help">These measurements stay on this device. The six rule receipts are checked locally.</p>
@@ -125,8 +149,8 @@ header>div{padding:12px 0}header b{font-size:17px}.tag{font-size:10px}
   <h2>Replay a saved review</h2>
   <p class="help">Choose a review JSON from this viewer or the CLI. Paste a separately received input hash to check that it is the same race record. No file is uploaded.</p>
   <form id="fileForm" style="display:block;margin:0">
-    <label>Review file<input id="upload" type="file" accept=".json,application/json" required></label>
-    <label>Expected input SHA-256 (optional)<input id="expected" type="text" maxlength="80" autocapitalize="off" spellcheck="false" placeholder="64 hexadecimal characters"></label>
+    <label for="upload">Review file</label><input id="upload" type="file" accept=".json,application/json" required>
+    <label for="expected">Expected input SHA-256 (optional)</label><input id="expected" type="text" maxlength="80" autocapitalize="off" spellcheck="false" placeholder="64 hexadecimal characters">
     <button id="verify" class="primary">Verify and replay</button>
   </form>
 </section>
@@ -136,6 +160,8 @@ header>div{padding:12px 0}header b{font-size:17px}.tag{font-size:10px}
     <button type="button" aria-pressed="true">1</button><button type="button" aria-pressed="false">2</button><button type="button" aria-pressed="false">3</button>
   </div></div>
 </div>
+<span id="fieldError" hidden></span>
+<div id="outcome" role="status" aria-atomic="true"></div>
 <div id="fail" role="alert" tabindex="-1" hidden></div>
 <section id="decision" class="layout" hidden>
   <div class="panel dark">
@@ -145,27 +171,32 @@ header>div{padding:12px 0}header b{font-size:17px}.tag{font-size:10px}
     <h2 id="heading"></h2><div id="graphic"></div><p id="detail"></p>
   </div>
   <div class="panel">
-    <h2 id="claimTitle">Check a proposed time</h2><p class="help" id="claimHint">Try a different number. The evidence stays fixed.</p>
+    <h2 id="claimTitle">Check a proposed time</h2><p class="help" id="claimHint">Your proposal stays fixed when you edit the race times.</p>
     <form id="claimForm"><label for="claim">Seconds</label><input id="claim" type="number" min="0" step="1" max="90000" required><button id="check">Check</button></form>
     <output id="answer" aria-live="polite"></output>
   </div>
   <div class="panel">
-    <h2>Rule from the image</h2><p id="rule"></p>
+    <h2>How the rules apply</h2><ul id="rule"></ul>
   </div>
 </section>
 <section class="panel" id="saveBox" hidden>
   <div class="row">
     <div><h2 id="saveTitle">Hand off this decision</h2>
-      <p class="help" id="saveHelp">Save the numeric record, proposed time and its Knolo proof for a second reviewer.</p>
+      <p class="help" id="saveHelp">The file includes the readings, proposed time, verdict and query receipt. Share the input hash separately.</p>
     </div>
     <button id="issue" class="primary">Save review file</button>
   </div>
   <div id="proofStatus" role="status"></div>
 </section>
 <details id="trace">
-  <summary>Inspect the receipt and test a damaged copy</summary>
-  <pre id="inputs"></pre><pre id="source"></pre>
+  <summary>Inspect the receipts and test a damaged copy</summary>
   <button id="break" type="button">Flip one image byte</button>
+  <div id="traceData">
+    <h3>Timing record</h3><pre id="inputs"></pre><pre id="source"></pre>
+    <h3>Original rules and receipts</h3>
+    <p class="help">The text below comes from the fixed rule pack. Its examples keep their original numbers. See “How the rules apply” for this record.</p>
+    <div id="evidence"></div>
+  </div>
 </details>
 <footer>
   <p>The receipt verifies retrieval and access. The scorer computes the time independently. A valid receipt cannot identify the author or authenticate a physical sensor. Rules are fictional.</p>
